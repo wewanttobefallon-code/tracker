@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Блокнот трат</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22%231f4fd1%22/%3E%3Cg%20transform%3D%22rotate%28-7%2030%2032%29%22%3E%3Crect%20x%3D%2212%22%20y%3D%2211%22%20width%3D%2235%22%20height%3D%2243%22%20rx%3D%225%22%20fill%3D%22%23ffffff%22/%3E%3Cpath%20d%3D%22M12%2022h35M12%2029h35M12%2036h35M12%2043h35M21%2011v43M29%2011v43M37%2011v43%22%20stroke%3D%22%23dbe4f8%22%20stroke-width%3D%221.2%22/%3E%3Cpath%20d%3D%22M17%2025.5h14M17%2032.5h9M17%2039.5h12%22%20stroke%3D%22%2317202b%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Crect%20x%3D%2217%22%20y%3D%227%22%20width%3D%223.5%22%20height%3D%228%22%20rx%3D%221.7%22%20fill%3D%22%2317202b%22/%3E%3Crect%20x%3D%2227.5%22%20y%3D%227%22%20width%3D%223.5%22%20height%3D%228%22%20rx%3D%221.7%22%20fill%3D%22%2317202b%22/%3E%3Crect%20x%3D%2238%22%20y%3D%227%22%20width%3D%223.5%22%20height%3D%228%22%20rx%3D%221.7%22%20fill%3D%22%2317202b%22/%3E%3C/g%3E%3Ccircle%20cx%3D%2245.5%22%20cy%3D%2245.5%22%20r%3D%2212.5%22%20fill%3D%22%23f2a600%22%20stroke%3D%22%231f4fd1%22%20stroke-width%3D%223.5%22/%3E%3Cpath%20d%3D%22M45.5%2039.5v12M39.5%2045.5h12%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%223.6%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Траты">
+<meta name="theme-color" content="#f3f5f7">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;700&display=swap">
+<style>
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+body{margin:0;font:14px system-ui,-apple-system,sans-serif}
+img{max-width:100%}
+/* Layout: one narrow column, a squared-paper entry card on top, two tabs below (Записи / Аналитика). */
+:root{
+  --bg:#f3f5f7; --paper:#ffffff; --grid:#e3e9f0; --ink:#17202b; --muted:#5f6b78; --line:#dde3ea;
+  --accent:#1f4fd1; --accent-ink:#ffffff; --soft:#e8eefc; --weekend:#c2410c; --weekend-soft:#fdebe1; --danger:#c62828;
+  --c-fuel:#257de0; --c-delivery:#f47230; --c-grocery:#00b894; --c-breakfast:#f2a600; --c-cafe:#ee7fac; --c-cat:#008a17; --c-bar:#6a4ce2; --c-home:#ec4647; --c-other:#9aa3ad; --c-moto:#c0392b; --c-phone:#5b6b7f; --c-util:#2f8f6f; --c-subs:#4a5fae; --c-taxi:#b39200; --c-smafix:#8a5a2b; --c-smaup:#0e7c86; --c-brew:#b7791f;
+  --f-display:"Unbounded","Manrope",system-ui,sans-serif; --f-body:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1217; --paper:#161b22; --grid:#1f2731; --ink:#e8edf2; --muted:#93a0ad; --line:#26303b;
+  --accent:#6d93ff; --accent-ink:#0b1020; --soft:#1b2540; --weekend:#ff9a62; --weekend-soft:#3a2216; --danger:#ff6b6b;
+  --c-fuel:#338ced; --c-delivery:#e76624; --c-grocery:#00a888; --c-breakfast:#d28e05; --c-cafe:#e24d8b; --c-cat:#0aac23; --c-bar:#9887ef; --c-home:#eb6263; --c-other:#6b7580; --c-moto:#f07a6a; --c-phone:#a3b1c2; --c-util:#5cc59e; --c-subs:#94a6ec; --c-taxi:#e0c23c; --c-smafix:#c08a55; --c-smaup:#3fb5bf; --c-brew:#e0a84a;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1217; --paper:#161b22; --grid:#1f2731; --ink:#e8edf2; --muted:#93a0ad; --line:#26303b;
+  --accent:#6d93ff; --accent-ink:#0b1020; --soft:#1b2540; --weekend:#ff9a62; --weekend-soft:#3a2216; --danger:#ff6b6b;
+  --c-fuel:#338ced; --c-delivery:#e76624; --c-grocery:#00a888; --c-breakfast:#d28e05; --c-cafe:#e24d8b; --c-cat:#0aac23; --c-bar:#9887ef; --c-home:#eb6263; --c-other:#6b7580; --c-moto:#f07a6a; --c-phone:#a3b1c2; --c-util:#5cc59e; --c-subs:#94a6ec; --c-taxi:#e0c23c; --c-smafix:#c08a55; --c-smaup:#3fb5bf; --c-brew:#e0a84a;
+  color-scheme:dark}
+/* bar mode: a beer-gold identity so the two calculators never get mixed up */
+:root.barmode{--accent:#a16207;--accent-ink:#ffffff;--soft:#fdf1c7;--grid:#efe2b4;--bg:#faf5e4;--line:#e8dcb8}
+@media (prefers-color-scheme: dark){:root.barmode:not([data-theme="light"]){--accent:#fbbf24;--accent-ink:#1f1500;--soft:#3a2d0b;--grid:#2a2412;--bg:#121009;--line:#3a321c}}
+:root.barmode[data-theme="dark"]{--accent:#fbbf24;--accent-ink:#1f1500;--soft:#3a2d0b;--grid:#2a2412;--bg:#121009;--line:#3a321c}
+.modesw{display:flex;align-self:center;gap:4px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px}
+.modesw button{border:0;background:none;border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;color:var(--muted)}
+.modesw button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.entry{transition:transform .18s ease, opacity .18s ease}
+.entry.swl{transform:translateX(-24px);opacity:.4}.entry.swr{transform:translateX(24px);opacity:.4}
+.sheet h4{margin:6px 0 0;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.newcat{display:flex;gap:6px;flex-wrap:wrap}
+.newcat input,.newcat select{font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--paper);color:var(--ink);min-width:0}
+.newcat input{flex:1}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums}
+.wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 48px;display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{font-family:var(--f-display);font-weight:700;font-size:20px;margin:0;white-space:nowrap;letter-spacing:-.01em}
+.sync{font-size:12px;color:var(--muted);text-align:right}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* entry: one full-screen page — big draggable amount, keypad, a note, suggestions, one save button */
+.entry{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:18px 14px;display:flex;flex-direction:column;gap:16px;
+  min-height:min(calc(100svh - 70px),860px);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;background-position:-1px -1px}
+.amt{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:auto;padding-block:10px;touch-action:none;cursor:ns-resize;user-select:none;-webkit-user-select:none;border-radius:18px}
+.amt.drag{background:var(--soft)}
+.amtline{display:flex;align-items:baseline;justify-content:center;gap:8px;max-width:100%}
+#amt{font-family:var(--f-display);font-weight:700;font-size:clamp(68px,22vw,112px);line-height:1;letter-spacing:-.03em;color:var(--ink);background:var(--paper);padding:0 8px;border-radius:12px;white-space:nowrap}
+#amt.mid{font-size:clamp(52px,16vw,84px)}
+#amt.long{font-size:clamp(40px,12vw,64px)}
+#amt.zero{color:var(--muted);opacity:.5}
+.amt .cur{border:1.5px dashed var(--line);background:var(--paper);border-radius:12px;padding:2px 10px;cursor:pointer;line-height:1.1;font-family:var(--f-display);font-size:clamp(28px,8vw,42px);font-weight:500;color:var(--muted)}
+.amt .hint{font-size:12px;font-weight:600;color:var(--muted);background:var(--paper);padding:0 6px;border-radius:6px}
+.padk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.padk button{height:clamp(52px,7.4svh,66px);border-radius:16px;border:1px solid var(--line);background:var(--paper);font:700 28px var(--f-body);color:var(--ink);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.padk button:active{background:var(--soft)}
+.padk .fn{color:var(--muted);font-size:24px}
+#note{font:600 18px var(--f-body);text-align:center;color:var(--ink);background:var(--paper);border:1.5px dashed var(--line);border-radius:14px;padding:13px 12px;width:100%}
+#cmt{font:500 16px var(--f-body);text-align:center;color:var(--ink);background:var(--paper);border:1.5px solid var(--c-smaup);border-radius:14px;padding:11px 12px;width:100%}
+.sepnote{font-size:12px;font-weight:700;color:var(--muted);text-align:center}
+#note::placeholder{color:var(--muted);font-weight:500}
+.chip.sug{padding:10px 14px;font-size:15px;font-weight:600;border-width:1.5px}
+.chip.sug b{font-weight:800}
+.chip.sug.best{border-color:var(--accent);background:var(--soft);color:var(--ink)}
+.meta{align-self:center;display:inline-flex;align-items:center;gap:8px;border:0;background:var(--paper);font-size:14px;font-weight:600;color:var(--muted);padding:4px 10px;border-radius:10px}
+.meta .dot{width:10px;height:10px;border-radius:50%}
+.save{height:64px;border:0;border-radius:18px;background:var(--accent);color:var(--accent-ink);font:800 19px var(--f-body);padding:0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;touch-action:manipulation}
+.save:disabled{opacity:.35;cursor:default}
+.down{align-self:center;border:0;background:var(--paper);color:var(--muted);font-size:13px;font-weight:600;padding:2px 8px;border-radius:6px}
+.logo{width:30px;height:30px;border-radius:8px;flex:none}
+.brand{display:flex;align-items:center;gap:9px}
+.sheet .wrapchips .chip{padding:9px 13px;font-size:14px}
+.haptic{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
+.row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;margin-inline:-2px;padding-inline:2px}
+.row::-webkit-scrollbar{display:none}
+.chip{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 11px;font-size:13px;font-weight:600;white-space:nowrap}
+.chip .dot{width:9px;height:9px;border-radius:50%}
+.chip[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--paper)}
+.when{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.when input{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:5px 10px;background:var(--paper);color:var(--ink);min-width:0}
+.pill{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:var(--soft);color:var(--accent)}
+.pill.we{background:var(--weekend-soft);color:var(--weekend)}
+.toast{font-size:13px;color:var(--accent);font-weight:600;min-height:18px;background:var(--paper);align-self:flex-start;padding:0 6px;border-radius:6px}
+
+/* tabs + month */
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tabs{display:inline-flex;max-width:100%;overflow-x:auto;scrollbar-width:none;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:3px}
+.tabs button{flex:none;border:0;background:none;padding:7px 10px;border-radius:9px;font-weight:700;font-size:14px;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--soft);color:var(--accent)}
+.month{display:inline-flex;align-items:center;gap:4px}
+.month button{border:1px solid var(--line);background:var(--paper);width:34px;height:34px;border-radius:10px;font-size:16px}
+.month span{min-width:120px;text-align:center;font-weight:700}
+
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.note{font-size:12.5px;color:var(--muted)}
+.empty{text-align:center;color:var(--muted);padding:28px 10px}
+
+/* list */
+.day{display:flex;flex-direction:column}
+.dayh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 2px 6px;font-size:13px;color:var(--muted);font-weight:600}
+.dayh .d{display:flex;gap:8px;align-items:center}
+.dayh .sum{color:var(--ink);font-weight:800}
+.items{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.it{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:11px 14px}
+.it:first-child{border-top:0}
+.it .dot{width:10px;height:10px;border-radius:50%}
+.it .t{min-width:0}
+.it .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .m{font-size:12px;color:var(--muted)}
+.it .a{font-weight:800}
+
+/* analytics */
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpi{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.kpi .l{font-size:11.5px;color:var(--muted);font-weight:600}
+.kpi .v{font-family:var(--f-display);font-size:19px;font-weight:700;margin-top:2px;white-space:nowrap}
+.kpi .v small{font-family:var(--f-body);font-size:13px;color:var(--muted);font-weight:600}
+h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;letter-spacing:.01em}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vs .side{border-radius:12px;padding:10px 12px;background:var(--soft)}
+.vs .side.we{background:var(--weekend-soft)}
+.vs .lab{font-size:12px;font-weight:700;color:var(--accent)}
+.vs .we .lab{color:var(--weekend)}
+.vs .big{font-family:var(--f-display);font-size:20px;font-weight:700}
+.vs .sub{font-size:12px;color:var(--muted)}
+.verdict{margin-top:10px;font-size:13.5px}
+.hb{display:flex;flex-direction:column;gap:10px}
+.hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.hrow .name{display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px;min-width:0}
+.hrow .name .dot{width:9px;height:9px;border-radius:50%;flex:none}
+.hrow .val{font-weight:700;font-size:14px}
+.hrow .val small{color:var(--muted);font-weight:600;margin-left:6px}
+.track{grid-column:1/-1;height:8px;border-radius:4px;background:var(--grid);overflow:hidden}
+.fill{height:100%;border-radius:0 4px 4px 0}
+.vbars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:150px;border-bottom:1px solid var(--line);position:relative}
+.vbars.m6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.vb{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px;position:relative;background:none;border:0;padding:0}
+.vb .num{font-size:11px;font-weight:700;color:var(--ink);white-space:nowrap}
+.vb .col{width:min(30px,80%);border-radius:4px 4px 0 0;min-height:2px}
+.vlabels{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:6px;font-size:12px;color:var(--muted);text-align:center;font-weight:600}
+.vlabels.m6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.vlabels .we{color:var(--weekend)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.tops{display:flex;flex-direction:column}
+.tops div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.tops div:first-child{border-top:0}
+.tops span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tops small{color:var(--muted)}
+.fx{display:flex;flex-direction:column}
+.fxrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+.fxrow:first-child{border-top:0}
+.fxrow .fxname{font:700 15px var(--f-body);border:0;background:none;color:var(--ink);padding:2px 0;min-width:0}
+.fxrow .fxdel{border:0;background:none;color:var(--muted);font-size:18px;padding:0 6px}
+.fxrow .fxdel.armed{color:var(--danger);font-size:13px;font-weight:700}
+.fxrow .fxamt,.fxrow select,.fxrates input{font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:var(--paper);color:var(--ink);min-width:0}
+.fxrow .fxamt{width:96px}
+.fxline{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fxgel{font-size:12.5px;color:var(--muted);font-weight:600;grid-column:1/-1}
+.fxrates{display:flex;gap:16px;flex-wrap:wrap}
+.fxrates label{display:flex;align-items:center;gap:6px;font-weight:600}
+.fxrates input{width:80px}
+.col2{display:flex;flex-direction:column}
+.col2 div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.col2 div:first-child{border-top:0}
+.col2 .tot{font-weight:800;font-size:16px}
+.col2 b,.col2 .tot span:last-child{white-space:nowrap}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--paper);font-size:12px;padding:6px 9px;border-radius:8px;z-index:50;max-width:220px}
+
+/* edit sheet */
+.scrim{position:fixed;inset:0;background:rgba(10,14,20,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--paper);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow-y:auto}
+.sheet h3{margin:4px 0 0;font-family:var(--f-display);font-size:16px;font-weight:500}
+.sheet label{font-size:12px;color:var(--muted);font-weight:600;display:flex;flex-direction:column;gap:4px}
+.sheet input{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--paper);color:var(--ink);width:100%}
+.sheet .wrapchips{display:flex;flex-wrap:wrap;gap:6px}
+.acts{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 16px;font-weight:700}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.del{color:var(--danger)}
+.btn.del.armed{background:var(--danger);color:#fff;border-color:var(--danger)}
+@media (max-width:400px){.kpi .v{font-size:16px}.month span{min-width:104px}}
+@media (prefers-reduced-motion:no-preference){.fill,.vb .col{transition:height .3s,width .3s}}
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+  <header>
+    <span class="brand"><img class="logo" alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22%231f4fd1%22/%3E%3Cg%20transform%3D%22rotate%28-7%2030%2032%29%22%3E%3Crect%20x%3D%2212%22%20y%3D%2211%22%20width%3D%2235%22%20height%3D%2243%22%20rx%3D%225%22%20fill%3D%22%23ffffff%22/%3E%3Cpath%20d%3D%22M12%2022h35M12%2029h35M12%2036h35M12%2043h35M21%2011v43M29%2011v43M37%2011v43%22%20stroke%3D%22%23dbe4f8%22%20stroke-width%3D%221.2%22/%3E%3Cpath%20d%3D%22M17%2025.5h14M17%2032.5h9M17%2039.5h12%22%20stroke%3D%22%2317202b%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22/%3E%3Crect%20x%3D%2217%22%20y%3D%227%22%20width%3D%223.5%22%20height%3D%228%22%20rx%3D%221.7%22%20fill%3D%22%2317202b%22/%3E%3Crect%20x%3D%2227.5%22%20y%3D%227%22%20width%3D%223.5%22%20height%3D%228%22%20rx%3D%221.7%22%20fill%3D%22%2317202b%22/%3E%3Crect%20x%3D%2238%22%20y%3D%227%22%20width%3D%223.5%22%20height%3D%228%22%20rx%3D%221.7%22%20fill%3D%22%2317202b%22/%3E%3C/g%3E%3Ccircle%20cx%3D%2245.5%22%20cy%3D%2245.5%22%20r%3D%2212.5%22%20fill%3D%22%23f2a600%22%20stroke%3D%22%231f4fd1%22%20stroke-width%3D%223.5%22/%3E%3Cpath%20d%3D%22M45.5%2039.5v12M39.5%2045.5h12%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%223.6%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"><h1>Блокнот трат</h1></span>
+    <button type="button" class="sync" id="sync" style="border:0;background:none;padding:4px 0;cursor:pointer;text-decoration:underline dotted">Загружаю…</button>
+  </header>
+
+  <section class="entry" id="entry" aria-label="Новая трата">
+    <div class="modesw" role="group" aria-label="Калькулятор"><button type="button" id="mMe" aria-pressed="true">Личное</button><button type="button" id="mBar" aria-pressed="false">Бар SMA</button></div>
+    <div class="amt" id="amtBox" aria-label="Сумма: проведи вверх или вниз, чтобы изменить">
+      <div class="amtline"><span id="amt" class="zero">0</span><button type="button" class="cur" id="curBtn" aria-label="Валюта: лари. Нажми, чтобы вводить в долларах">₾</button></div>
+      <span class="hint" id="amtHint">↕ веди по цифре · ₾ → $ нажми на знак</span>
+    </div>
+    <input id="note" type="text" autocomplete="off" enterkeyhint="done" placeholder="Что купил? Можно не писать" aria-label="Описание">
+    <input id="cmt" type="text" autocomplete="off" enterkeyhint="done" placeholder="Комментарий: что именно, где, зачем" aria-label="Комментарий" hidden>
+    <div class="row" id="motoSub" role="group" aria-label="Что по мотоциклу" hidden></div>
+    <div class="row" id="sugs" aria-label="Подсказки"></div>
+    <button type="button" class="meta" id="metaBtn"></button>
+    <div class="padk" id="padk">
+      <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+      <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+      <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+      <button type="button" data-k="," class="fn">,</button><button type="button" data-k="0">0</button><button type="button" data-k="del" class="fn" aria-label="Стереть">⌫</button>
+    </div>
+    <button type="button" class="save" id="saveBtn" disabled>Введи сумму</button>
+    <div class="toast" id="toast" aria-live="polite"></div>
+    <button type="button" class="down" id="toList">Записи и аналитика ↓</button>
+    <label class="haptic" aria-hidden="true"><input type="checkbox" switch id="hapticSw" tabindex="-1"></label>
+  </section>
+
+  <div class="bar">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabList" aria-selected="true">Записи</button>
+      <button role="tab" id="tabStats" aria-selected="false">Аналитика</button>
+      <button role="tab" id="tabFixed" aria-selected="false">Постоянные</button>
+      <button role="tab" id="tabBar" aria-selected="false">Бар</button>
+    </div>
+    <div class="month">
+      <button id="mPrev" aria-label="Предыдущий месяц">‹</button>
+      <span id="mLabel"></span>
+      <button id="mNext" aria-label="Следующий месяц">›</button>
+    </div>
+  </div>
+
+  <main id="view"></main>
+</div>
+<div id="tip" hidden></div>
+<div class="scrim" id="scrim" hidden></div>
+<div class="scrim" id="setup" hidden><div class="sheet" role="dialog" aria-label="Синхронизация">
+  <h3>Синхронизация через GitHub</h3>
+  <p class="note" style="margin:0">Записи хранятся в твоём закрытом репозитории и одинаковы на всех устройствах. Ключ остаётся только в этом браузере.</p>
+  <label>Логин GitHub<input id="ghOwner" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+  <label>Репозиторий с данными<input id="ghRepo" value="tracker-data" autocapitalize="off" spellcheck="false"></label>
+  <label>Ключ (fine-grained token)<input id="ghToken" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+  <div class="toast" id="ghMsg" style="color:var(--danger)"></div>
+  <div class="acts"><button type="button" class="btn" id="ghClose">Закрыть</button><button type="button" class="btn pri" id="ghGo">Подключить</button></div>
+  <h3>Резервная копия</h3>
+  <div class="acts" style="justify-content:flex-start"><label class="btn" style="display:inline-block;cursor:pointer">Загрузить из файла<input type="file" id="ghImport" accept=".json,application/json" hidden></label><button type="button" class="btn" id="ghExport">Показать данные</button><button type="button" class="btn del" id="ghOff" hidden>Отключить на этом устройстве</button></div>
+  <textarea id="ghDump" readonly hidden style="width:100%;height:140px;font:12px ui-monospace,monospace"></textarea>
+</div></div>
+<div class="scrim" id="more" hidden><div class="sheet" role="dialog" aria-label="Категория и дата">
+  <h3>Категория</h3>
+  <div id="cats"></div>
+  <div class="newcat" id="newCat" hidden><input id="ncName" placeholder="Новая категория бара" aria-label="Название новой категории"><select id="ncKind" aria-label="Тип"><option value="var">переменная</option><option value="fixed">постоянная</option><option value="in">доход</option></select><button type="button" class="btn" id="ncAdd">Добавить</button></div>
+  <h3>Когда</h3>
+  <div class="when">
+    <button type="button" class="chip" id="wNow" aria-pressed="true">Сейчас</button>
+    <button type="button" class="chip" id="wYest" aria-pressed="false">Вчера</button>
+    <input type="datetime-local" id="wCustom" aria-label="Другая дата и время">
+    <span id="wInfo"></span>
+  </div>
+  <div class="acts"><span></span><button type="button" class="btn pri" id="moreDone">Готово</button></div>
+</div></div>
+
+
+<script>
+/* ---------- GitHub-backed store: same API shape the page already uses (collection/doc/set/update/delete/onSnapshot).
+   All data lives in one JSON file in a private repo. Every doc carries _u (last change time); deletes leave tombstones,
+   so two phones writing at once merge instead of overwriting each other. ---------- */
+const GHDB = (function(){
+  const LSK="gh-cfg", CK="gh-cache";
+  let cfg=null; try{ cfg=JSON.parse(localStorage.getItem(LSK)||"null"); }catch(e){}
+  let S={expenses:{},bar:{},barMonths:{},settings:{},deleted:{}};
+  try{ const c=JSON.parse(localStorage.getItem(CK)||"null"); if(c&&c.expenses) S=c; }catch(e){}
+  let sha=null, dirty=false, pushT=null, busy=false, lastErr="";
+  const subs=[]; // {col, docId|null, fn}
+  const status=(t)=>{ const el=document.getElementById("sync"); if(el) el.textContent=t; };
+  const saveCache=()=>{ try{ localStorage.setItem(CK, JSON.stringify(S)); }catch(e){} };
+  const clone=o=>JSON.parse(JSON.stringify(o));
+  const meta={fromCache:false,hasPendingWrites:false};
+  function emit(col){
+    subs.forEach(s=>{ if(s.col!==col) return;
+      if(s.docId){ const d=(S[col]||{})[s.docId]; s.fn({id:s.docId, exists:!!d, data:()=>d?clone(d):undefined, metadata:meta}); }
+      else { const docs=Object.keys(S[col]||{}).map(id=>({id, exists:true, data:()=>clone(S[col][id]), metadata:meta})); s.fn({docs, size:docs.length, empty:!docs.length, metadata:meta}); }
+    });
+  }
+  const emitAll=()=>["expenses","bar","barMonths","settings"].forEach(emit);
+  function b64dec(s){ const bin=atob(s.replace(/\n/g,"")); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return new TextDecoder().decode(u); }
+  function b64enc(str){ const u=new TextEncoder().encode(str); let bin=""; for(let i=0;i<u.length;i+=0x8000) bin+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(bin); }
+  function merge(R){
+    R=R||{}; const out={expenses:{},bar:{},barMonths:{},settings:{},deleted:Object.assign({}, R.deleted||{}, S.deleted||{})};
+    for(const k in out.deleted){ if((R.deleted||{})[k]>out.deleted[k]) out.deleted[k]=R.deleted[k]; }
+    ["expenses","bar","barMonths","settings"].forEach(col=>{
+      const a=R[col]||{}, b=S[col]||{}; const ids=new Set(Object.keys(a).concat(Object.keys(b)));
+      ids.forEach(id=>{ const x=a[id], y=b[id]; const pick = !x ? y : !y ? x : ((y._u||0)>=(x._u||0) ? y : x);
+        const tomb=out.deleted[col+"/"+id]; if(tomb && tomb>=(pick._u||0)) return; out[col][id]=pick; });
+    });
+    return out;
+  }
+  const api=(p)=>fetch("https://api.github.com/repos/"+cfg.owner+"/"+cfg.repo+"/contents/data.json"+(p||""),{cache:"no-store",headers:{"Authorization":"Bearer "+cfg.token,"Accept":"application/vnd.github+json"}});
+  async function pull(){
+    if(!cfg) return;
+    const r=await api("?t="+Date.now());
+    if(r.status===404){ sha=null; return null; }
+    if(r.status===401||r.status===403) throw new Error("auth");
+    if(!r.ok) throw new Error("http "+r.status);
+    const j=await r.json(); sha=j.sha; return JSON.parse(b64dec(j.content));
+  }
+  async function sync(){
+    if(!cfg||busy) return; busy=true;
+    try{
+      for(let attempt=0; attempt<4; attempt++){
+        const R=await pull(); const before=JSON.stringify(S);
+        S=merge(R); saveCache(); if(JSON.stringify(S)!==before) emitAll();
+        const needPush = dirty || !R || JSON.stringify(R)!==JSON.stringify(S);
+        if(!needPush){ status("Синхронизировано"); lastErr=""; break; }
+        status("Сохраняю…");
+        const body={message:"tracker "+new Date().toISOString(), content:b64enc(JSON.stringify(S))}; if(sha) body.sha=sha;
+        const w=await fetch("https://api.github.com/repos/"+cfg.owner+"/"+cfg.repo+"/contents/data.json",{method:"PUT",headers:{"Authorization":"Bearer "+cfg.token,"Accept":"application/vnd.github+json","Content-Type":"application/json"},body:JSON.stringify(body)});
+        if(w.ok){ const j=await w.json(); sha=j.content.sha; dirty=false; status("Синхронизировано"); lastErr=""; break; }
+        if(w.status===409||w.status===422) continue; // someone else wrote first: pull, merge, retry
+        if(w.status===401||w.status===403) throw new Error("auth");
+        throw new Error("http "+w.status);
+      }
+    }catch(e){
+      lastErr = e.message==="auth" ? "Ключ GitHub не подходит или истёк" : "Нет связи, записи сохранены на телефоне";
+      status(lastErr);
+    }finally{ busy=false; if(dirty){ clearTimeout(pushT); pushT=setTimeout(sync, 15000); } }
+  }
+  function touch(col){ saveCache(); emit(col); dirty=true; status(cfg?"Сохраняю…":"Только на этом устройстве"); clearTimeout(pushT); pushT=setTimeout(sync, 700); }
+  const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  function docRef(col,id){ id=id||rid(); return {
+    id,
+    async set(d){ (S[col]=S[col]||{})[id]=Object.assign(clone(d),{_u:Date.now()}); delete S.deleted[col+"/"+id]; touch(col); },
+    async update(d){ const cur=(S[col]||{})[id]; if(!cur) throw new Error("missing"); S[col][id]=Object.assign(cur, clone(d), {_u:Date.now()}); touch(col); },
+    async delete(){ if(S[col]) delete S[col][id]; S.deleted[col+"/"+id]=Date.now(); touch(col); },
+    onSnapshot(fn){ const s={col,docId:id,fn}; subs.push(s); setTimeout(()=>emit(col),0); return ()=>{ const i=subs.indexOf(s); if(i>=0) subs.splice(i,1); }; }
+  }; }
+  const db={
+    collection(col){ return { doc:(id)=>docRef(col,id), onSnapshot(fn){ const s={col,docId:null,fn}; subs.push(s); setTimeout(()=>emit(col),0); return ()=>{}; } }; },
+    doc(path){ const [col,id]=path.split("/"); return docRef(col,id); }
+  };
+  document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) sync(); });
+  setInterval(()=>{ if(!document.hidden) sync(); }, 60000);
+  window.addEventListener("online", sync);
+  return {
+    db, sync,
+    configured:()=>!!cfg, cfg:()=>cfg,
+    async connect(owner,repo,token){
+      const old=cfg; cfg={owner:owner.trim(),repo:repo.trim(),token:token.trim()};
+      const r=await api("?t="+Date.now());
+      if(r.status===401||r.status===403){ cfg=old; throw new Error("Ключ не подходит. Проверь, что у него есть доступ Contents: Read and write к этому репозиторию."); }
+      if(r.status===404){ const rr=await fetch("https://api.github.com/repos/"+cfg.owner+"/"+cfg.repo,{headers:{"Authorization":"Bearer "+cfg.token}}); if(!rr.ok){ cfg=old; throw new Error("Репозиторий "+owner+"/"+repo+" не найден. Проверь имя."); } }
+      else if(!r.ok){ cfg=old; throw new Error("GitHub ответил ошибкой "+r.status+". Попробуй ещё раз."); }
+      try{ localStorage.setItem(LSK, JSON.stringify(cfg)); }catch(e){}
+      dirty=true; await sync(); if(lastErr) throw new Error(lastErr);
+    },
+    disconnect(){ cfg=null; try{ localStorage.removeItem(LSK); }catch(e){} status("Только на этом устройстве"); },
+    importData(obj){ const keep=S; S=obj&&obj.expenses?obj:keep; S.deleted=S.deleted||{}; ["expenses","bar","barMonths","settings"].forEach(c=>{ S[c]=S[c]||{}; for(const id in S[c]) S[c][id]._u=S[c][id]._u||1; });
+      if(keep!==S){ const tmp=S; S=keep; S=merge(tmp); } saveCache(); emitAll(); dirty=true; sync(); },
+    exportData:()=>clone(S)
+  };
+})();
+
+</script>
+<script>
+(function(){
+const CUR = "₾";
+const CATS = [
+  {id:"smafix",name:"Ремонт SMA",sep:true,re:/ремонт.*(sma|сма)|(sma|сма).*ремонт|repair/},
+  {id:"smaup",name:"Апгрейд SMA",sep:true,re:/апгрейд|upgrade|улучшен/},
+  {id:"brew",name:"Пивоварня",sep:true,re:/пивовар|brew/},
+  {id:"moto",name:"Мотоцикл",re:/мото|байк|bike|moto|scooter|скутер/},
+  {id:"taxi",name:"Такси",re:/такси|taxi|yandex go|яндекс го|uber|bolt ride|поездк/},
+  {id:"subs",name:"Подписки",re:/подписк|spotify|спотиф|yandex|яндекс|claude|клод|chat ?gpt|чат ?гпт|gpt|openai|netflix|нетфликс|youtube|ютуб|icloud|apple music|кинопоиск/},
+  {id:"util",name:"Коммуналка",re:/коммунал|(^|\s)вод[аы](\s|$)|за воду|(^|\s)газ(\s|$)|(^|\s)свет(\s|$)|электрич|telasi|теласи|gwp|energo|энерго/},
+  {id:"phone",name:"Телефон",re:/телефон|phone|magti|магти|silknet|силкнет|beeline|билайн|cellfie|мобильн|связь/},
+  {id:"fuel",name:"Бензин",re:/бенз|беннз|заправ|топлив|fuel|gas/},
+  {id:"breakfast",name:"Завтрак",re:/завтрак/},
+  {id:"delivery",name:"Доставка",re:/bolt|wolt|glovo|болт|волт|доставк|deliv|dleiv/},
+  {id:"cat",name:"Кот",re:/кот|кош|корм|наполнит|ветерин/},
+  {id:"grocery",name:"Магазин",re:/магаз|супермаркет|продукт|(^|\s)вод|spar|carrefour|nikora|ориент/},
+  {id:"bar",name:"Бар и алкоголь",re:/пив|(^|\s)бар|sma|вин[оа]|просек|проссек|алко|коктейл|виски|водк/},
+  {id:"cafe",name:"Кафе и кофе",re:/кофе|обед|ужин|шав|антре|кафе|пицц|бургер|ресторан|хинкал|хачап/},
+  {id:"home",name:"Дом и быт",re:/моющ|бытов|хоз|порошок|аптек|лекарств/},
+  {id:"other",name:"Другое",re:null}
+];
+const CAT = Object.fromEntries(CATS.map(c=>[c.id,c]));
+const MOTO_SUBS = [["repair","Ремонт",/ремонт|сервис|почин|repair|service|работ/],["parts","Запчасти",/запчаст|детал|масл|шин|резин|колодк|цеп|фильтр|аккумул|parts/],["fuel","Бензин",/бенз|топлив|заправ|fuel/]];
+const motoSubGuess = s => { s=(s||"").toLowerCase(); for(const [id,,re] of MOTO_SUBS) if(re.test(s)) return id; return null; };
+const MOTO_NAME = Object.fromEntries(MOTO_SUBS.map(x=>[x[0],x[1]]));
+let pickedSub = null;
+const CHIP_CATS = CATS.filter(c=>!c.sep).concat(CATS.filter(c=>c.sep));
+const isSep = i => !!(CAT[i.cat] && CAT[i.cat].sep);
+const isUtil = i => i.cat==="util";
+const noVat = i => /без\s*ндс|без\s*vat|no\s*vat|безндс/i.test((i.note||"")+" "+(i.comment||""));
+const vatable = i => (i.cat==="fuel"||i.cat==="grocery"||(i.cat==="moto"&&(i.sub==="fuel"||i.sub==="parts"))) && !noVat(i);
+const isDaily = i => !isSep(i) && !isUtil(i);
+const MONTHS = ["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
+const MONTHS_G = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+const WD = ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
+const WD_FULL = ["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = (n, dec) => {
+  const d = dec ?? (Math.abs(n) >= 1000 ? 0 : (Math.round(n)===n ? 0 : 2));
+  return n.toLocaleString("ru-RU",{minimumFractionDigits:d,maximumFractionDigits:d}) + " " + CUR;
+};
+const isWE = d => d.getDay()===0 || d.getDay()===6;
+const guessCat = note => { const s=(note||"").toLowerCase(); for(const c of CATS){ if(c.re && c.re.test(s)) return c.id; } return "other"; };
+const cap = s => s ? s[0].toUpperCase()+s.slice(1) : s;
+const pad = n => String(n).padStart(2,"0");
+const toLocalInput = ts => { const d=new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+
+/* ---------- storage: shared db when available, this browser otherwise ---------- */
+let items = [];            // [{id, amount, note, cat, ts, approx}]
+let mode = "loading";      // db | local
+let col = null;
+const LS = "traty-v1";
+function lsLoad(){ try{ return JSON.parse(localStorage.getItem(LS)||"[]"); }catch(e){ return []; } }
+function lsSave(){ try{ localStorage.setItem(LS, JSON.stringify(items)); }catch(e){} }
+function setItems(arr){ items = arr.filter(x=>typeof x.amount==="number" && typeof x.ts==="number").sort((a,b)=>b.ts-a.ts); render(); }
+function useLocal(msg){ mode="local"; fixedRef=null; barCol=null; barMCol=null; barLoadLocal(); loadFixedLocal(); $("sync").textContent = msg; setItems(lsLoad()); }
+
+async function boot(){
+  const db = GHDB.db;
+  mode="db"; col = db.collection("expenses");
+  fixedRef = db.doc("settings/fixed");
+  barCol = db.collection("bar"); barMCol = db.collection("barMonths");
+  barCatsRef = db.doc("settings/barcats");
+  barCatsRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); if(d&&Array.isArray(d.cats)&&d.cats.length){ barCats=JSON.parse(JSON.stringify(d.cats)); renderEntry(); } } }, ()=>{});
+  barCol.onSnapshot(s=>{ barItems=s.docs.map(d=>Object.assign({id:d.id},d.data())); render(); }, ()=>{});
+  barMCol.onSnapshot(s=>{ const o={}; s.docs.forEach(d=>{ o[d.id]=JSON.parse(JSON.stringify(d.data())); }); barMonths=o; if(tab==="bar") render(); }, ()=>{});
+  fixedRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); if(d&&Array.isArray(d.items)){ fixed=JSON.parse(JSON.stringify(d)); if(!fixed.rates) fixed.rates={...FIXED_DEFAULT.rates}; render(); } } }, ()=>{});
+  col.onSnapshot(snap=>{
+    setItems(snap.docs.map(d=>Object.assign({id:d.id}, d.data())));
+  });
+  if(GHDB.configured()) GHDB.sync(); else { $("sync").textContent="Только на этом устройстве"; openSetup(); }
+}
+async function addItem(x){
+  if(mode==="db"){ await col.doc().set(x); }
+  else { items.push(Object.assign({id:"l"+Date.now()+Math.random().toString(36).slice(2,6)}, x)); lsSave(); setItems(items); }
+}
+async function updItem(id, x){
+  if(mode==="db"){ await col.doc(id).update(x); }
+  else { const it=items.find(i=>i.id===id); Object.assign(it,x); lsSave(); setItems(items); }
+}
+async function delItem(id){
+  if(mode==="db"){ await col.doc(id).delete(); }
+  else { items = items.filter(i=>i.id!==id); lsSave(); setItems(items); }
+}
+
+/* ---------- entry: big amount + keypad + predictions ---------- */
+let calc = "me";
+let pickedCat = null;      // manual category override
+let when = "now";          // now | yest | custom
+const normKey = s => { let k=(s||"").toLowerCase().replace(/ё/g,"е").replace(/[^a-zа-я0-9 ]/g," ").replace(/\s+/g," ").trim();
+  if(/^магаз(ин)?$/.test(k)) k="магазин"; if(/^бен+зин$/.test(k)) k="бензин"; return k; };
+let amtStr = "";
+let inUSD = false;
+const usdRate = () => +fixed.rates.USD || 0;
+const rawVal = () => { const v=parseFloat(amtStr.replace(",",".")); return v>0 ? Math.round(v*100)/100 : null; };
+const amtVal = () => { const v=rawVal(); if(!v) return null; return inUSD ? Math.round(v*usdRate()*100)/100 : v; };
+let lastTick=0;
+function tick(){
+  const t=performance.now(); if(t-lastTick<30) return; lastTick=t;
+  if(navigator.vibrate){ try{ navigator.vibrate(6); }catch(e){} }
+  else { try{ $("hapticSw").parentElement.click(); }catch(e){} }   // iPhone: a switch toggle gives a light tap where Safari allows it
+}
+function press(k){
+  if(k==="del"){ amtStr=amtStr.slice(0,-1); }
+  else if(k===","){ if(!amtStr.includes(",")) amtStr=(amtStr||"0")+","; }
+  else if(/^\d$/.test(k)){ const [i,f]=amtStr.split(",");
+    if(f!==undefined){ if(f.length<2) amtStr+=k; } else if(i==="0"){ amtStr=k; } else if((i||"").length<6){ amtStr+=k; } }
+  renderEntry();
+}
+/* drag the big number: up = more, down = less; faster drag = bigger steps */
+(function(){
+  const box=$("amtBox"); let y0=null, acc=0, lastY=0, lastT=0;
+  const stepFor = (v,speed) => (speed>1.2 ? (v>=100?10:5) : speed>0.5 ? (v>=50?5:1) : 1);
+  function bump(dir, speed){
+    let v=rawVal()||0; const s=stepFor(v,speed);
+    v = dir>0 ? Math.floor(v/s)*s+s : Math.ceil(v/s)*s-s; v=Math.max(0,Math.min(999999,v));
+    amtStr = v ? fmtAmt(v) : ""; tick(); renderEntry();
+  }
+  box.addEventListener("pointerdown", e=>{ y0=lastY=e.clientY; lastT=e.timeStamp; acc=0; box.setPointerCapture(e.pointerId); box.classList.add("drag"); });
+  box.addEventListener("pointermove", e=>{
+    if(y0===null) return; const dy=lastY-e.clientY; const dt=Math.max(1,e.timeStamp-lastT); const speed=Math.abs(dy)/dt;
+    lastY=e.clientY; lastT=e.timeStamp; acc+=dy;
+    while(Math.abs(acc)>=14){ const dir=Math.sign(acc); acc-=dir*14; bump(dir, speed); }
+  });
+  const end=()=>{ y0=null; box.classList.remove("drag"); };
+  box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
+  box.addEventListener("wheel", e=>{ e.preventDefault(); bump(e.deltaY<0?1:-1, Math.min(2,Math.abs(e.deltaY)/60)); }, {passive:false});
+})();
+const fmtAmt = n => String(n).replace(".",",");
+const partOfDay = h => h<5?"ночь":h<11?"утро":h<17?"день":h<23?"вечер":"ночь";
+function whenTs(){
+  if(when==="custom" && $("wCustom").value){ const t=new Date($("wCustom").value).getTime(); if(!isNaN(t)) return t; }
+  const d = new Date(); if(when==="yest") d.setDate(d.getDate()-1); return d.getTime();
+}
+/* Score every past purchase by how close it is to this moment: same hour of day, same weekday
+   (or at least weekday/weekend), how recent, and how close its price is to the typed amount. */
+function predict(amount, ts, limit){
+  const c=new Date(ts), h=c.getHours()+c.getMinutes()/60, wd=c.getDay(), we=isWE(c);
+  const groups=new Map(); let total=0;
+  for(const i of (calc==="bar"?barItems:items)){
+    const t=new Date(i.ts); if(i.ts>ts+36e5) continue;
+    let dh=Math.abs(h-(t.getHours()+t.getMinutes()/60)); dh=Math.min(dh,24-dh);
+    const hk = i.approx ? 0.45 : Math.exp(-dh*dh/(2*2.5*2.5))+0.05;
+    const dk = t.getDay()===wd ? 1.6 : (isWE(t)===we ? 1.15 : 0.85);
+    const rk = Math.exp(-Math.max(0,(ts-i.ts))/864e5/90);
+    const ak = amount ? Math.exp(-Math.pow(Math.log(amount/i.amount),2)/(2*0.3*0.3))+0.01 : 1;
+    const w=hk*dk*rk*ak; total+=w;
+    const k=normKey(i.note); if(!k) continue;
+    let g=groups.get(k); if(!g){ g={key:k,score:0,amts:[],cats:{},notes:{},n:0}; groups.set(k,g); }
+    g.score+=w; g.n++; g.amts.push([i.amount,w]); g.cats[i.cat]=(g.cats[i.cat]||0)+w; g.notes[i.note]=(g.notes[i.note]||0)+1;
+  }
+  const top=(o)=>Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0];
+  return [...groups.values()].sort((a,b)=>b.score-a.score).slice(0,limit||5).map(g=>{
+    const a=g.amts.slice().sort((x,y)=>x[0]-y[0]); const half=a.reduce((s,x)=>s+x[1],0)/2; let acc=0, med=a[0][0];
+    for(const [v,w] of a){ acc+=w; if(acc>=half){ med=v; break; } }
+    const cat=top(g.cats);
+    return {note:top(g.notes), cat:catOf(cat)?cat:(calc==="bar"?"Прочее":"other"), amount:med, share: total? g.score/total : 0, n:g.n};
+  });
+}
+function histCat(note){
+  const k=normKey(note); const cnt={};
+  (calc==="bar"?barItems:items).forEach(i=>{ if(normKey(i.note)===k) cnt[i.cat]=(cnt[i.cat]||0)+1; });
+  const e=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]; return e&&catOf(e[0]) ? e[0] : null;
+}
+function resolve(){
+  const amount=amtVal(), ts=whenTs(), typed=$("note").value.trim();
+  const preds=predict(amount, ts, 5);
+  let note=null, auto=null, guessed=false;
+  if(typed){ note=cap(typed); const h=histCat(typed), g=(calc==="bar"?barGuess(typed):guessCat(typed)); auto = (h && h!=="other" && h!=="Прочее") ? h : g; }
+  else if(amount && preds[0]){ note=preds[0].note; auto=preds[0].cat; guessed=true; }
+  const cat = pickedCat || auto || (amount?(calc==="bar"?"Прочее":"other"):null);
+  if(amount && !note) note = catOf(cat).name;
+  return {amount, ts, note, cat, guessed, preds};
+}
+function renderEntry(){
+  const r=resolve();
+  const el=$("amt"); el.textContent=amtStr||"0";
+  $("curBtn").textContent = inUSD ? "$" : "₾";
+  $("amtHint").textContent = inUSD ? (rawVal() ? `= ${money(amtVal(),2)} по курсу ${String(usdRate()).replace(".",",")}` : `в долларах, курс ${String(usdRate()).replace(".",",")} ₾`) : "↕ веди по цифре · ₾ → $ нажми на знак";
+  el.className=(!amtStr?"zero ":"")+(amtStr.length>6?"long":amtStr.length>4?"mid":"");
+  const dt=new Date(r.ts), we=isWE(dt);
+  const whenTxt = when==="now" ? `сейчас, ${WD[dt.getDay()].toLowerCase()}` : `${dt.getDate()} ${MONTHS_G[dt.getMonth()]}, ${WD[dt.getDay()].toLowerCase()} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+  $("metaBtn").innerHTML = (calc==="bar"?'<b style="color:var(--accent)">Бар</b> · ':"") + (r.cat?`<span class="dot" style="background:${catColor(r.cat)}"></span>${esc(catOf(r.cat).name)} · `:"") + esc(whenTxt) + (we?' <span class="pill we">выходной</span>':"") + (r.cat&&catOf(r.cat).sep?' <span class="pill">вне итога</span>':"") + " ✎";
+  $("wInfo").innerHTML = `<span class="pill ${we?"we":""}">${we?"выходной":"будний"}</span>`;
+  ["now","yest"].forEach(k=>$(k==="now"?"wNow":"wYest").setAttribute("aria-pressed", String(when===k)));
+  $("sugs").innerHTML = r.preds.slice(0,4).map((p,ix)=>`<button type="button" class="chip sug${(ix===0&&r.guessed)?" best":""}" data-ix="${ix}"><span class="dot" style="background:${catColor(p.cat)}"></span>${esc(p.note)}${r.amount?"":` <b>${esc(fmtAmt(p.amount))}</b>`}</button>`).join("");
+  $("sugs")._preds = r.preds;
+  const chip=c=>`<button type="button" class="chip" data-cat="${esc(c.id)}" aria-pressed="${c.id===r.cat}"><span class="dot" style="background:${catColor(c.id)}"></span>${esc(c.name)}</button>`;
+  if(calc==="bar"){ const grp=(k,lab)=>{ const cs=barCats.filter(c=>c.kind===k); return cs.length?`<h4>${lab}</h4><div class="wrapchips">${cs.map(chip).join("")}</div>`:""; };
+    $("cats").innerHTML = grp("in","Доход")+grp("var","Переменные")+grp("fixed","Постоянные"); }
+  else $("cats").innerHTML = `<div class="wrapchips">${CHIP_CATS.map(chip).join("")}</div>`;
+  $("newCat").hidden = calc!=="bar";
+  $("cmt").hidden = !(r.cat && catOf(r.cat).sep);
+  { const ms=$("motoSub"); ms.hidden = calc==="bar" || r.cat!=="moto"; if(r.cat==="moto"){ const sub = pickedSub || motoSubGuess($("note").value); ms.innerHTML = MOTO_SUBS.map(([id,n])=>`<button type="button" class="chip" data-sub="${id}" aria-pressed="${id===sub}">${n}</button>`).join(""); } }
+  const b=$("saveBtn"); b.disabled=!r.amount;
+  b.textContent = r.amount ? `${calc==="bar"?(catOf(r.cat).kind==="in"?"Доход бара":"В бар"):"Записать"} ${money(r.amount)} · ${r.note}` : (calc==="bar"?"Сумма для бара":"Введи сумму");
+}
+$("padk").addEventListener("click", e=>{ const b=e.target.closest("[data-k]"); if(b) press(b.dataset.k); });
+document.addEventListener("keydown", e=>{
+  const a=document.activeElement; if(a && (a.tagName==="INPUT"||a.tagName==="TEXTAREA")) return;
+  if(!$("scrim").hidden || !$("more").hidden || !$("setup").hidden || e.metaKey || e.ctrlKey || e.altKey) return;
+  if(/^\d$/.test(e.key)) press(e.key); else if(e.key===","||e.key===".") press(",");
+  else if(e.key==="Backspace") press("del"); else if(e.key==="Enter") save(); else if(e.key==="ArrowUp"||e.key==="ArrowDown"){ return; } else return;
+  e.preventDefault();
+});
+$("note").addEventListener("input", ()=>{ pickedCat=null; pickedSub=null; renderEntry(); });
+$("motoSub").addEventListener("click", e=>{ const b=e.target.closest("[data-sub]"); if(!b) return; pickedSub = pickedSub===b.dataset.sub ? null : b.dataset.sub; renderEntry(); });
+$("cmt").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); if(amtVal()) save(); } });
+$("note").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); if(amtVal()) save(); else $("note").blur(); } });
+$("sugs").addEventListener("click", e=>{
+  const b=e.target.closest("[data-ix]"); if(!b) return; const p=$("sugs")._preds[+b.dataset.ix]; if(!p) return;
+  if(!amtVal()) amtStr=fmtAmt(p.amount);
+  $("note").value=p.note; pickedCat=p.cat; renderEntry();
+});
+const openMore=()=>{ $("more").hidden=false; }, closeMore=()=>{ $("more").hidden=true; };
+$("metaBtn").onclick=openMore; $("moreDone").onclick=closeMore;
+$("more").addEventListener("click", e=>{ if(e.target===$("more")) closeMore(); });
+$("cats").addEventListener("click", e=>{ const b=e.target.closest("[data-cat]"); if(!b) return; pickedCat=b.dataset.cat; renderEntry(); });
+$("wNow").onclick=()=>{ when="now"; $("wCustom").value=""; renderEntry(); };
+$("wYest").onclick=()=>{ when="yest"; $("wCustom").value=""; renderEntry(); };
+$("wCustom").addEventListener("change", ()=>{ when=$("wCustom").value?"custom":"now"; renderEntry(); });
+$("saveBtn").addEventListener("click", ()=>save());
+$("toList").onclick=()=>document.querySelector(".bar").scrollIntoView({behavior:"smooth",block:"start"});
+async function save(){
+  const r=resolve(); if(!r.amount) return;
+  if(calc==="bar") return saveBar(r);
+  const rec={amount:r.amount, note:r.note, cat:r.cat, ts:r.ts, approx:false, createdAt:Date.now()};
+  if(inUSD){ rec.orig={amount:rawVal(), cur:"USD", rate:usdRate()}; }
+  if(CAT[r.cat].sep && $("cmt").value.trim()) rec.comment=$("cmt").value.trim();
+  if(r.cat==="moto"){ const s=pickedSub||motoSubGuess(r.note); if(s) rec.sub=s; }
+  const keep={amtStr, note:$("note").value};
+  amtStr=""; $("note").value=""; $("cmt").value=""; pickedCat=null; pickedSub=null; when="now"; $("wCustom").value="";
+  const d=new Date(r.ts); if(d.getFullYear()!==viewY || d.getMonth()!==viewM){ viewY=d.getFullYear(); viewM=d.getMonth(); }
+  renderEntry();
+  try{ await addItem(rec); flash(`Записал: ${money(rec.amount,2)} · ${rec.note}`); }
+  catch(err){ amtStr=keep.amtStr; $("note").value=keep.note; renderEntry(); flash("Не получилось сохранить. Проверь связь и попробуй ещё раз."); }
+}
+async function saveBar(r){
+  const rec={amount:r.amount, note:r.note, cat:r.cat, ts:r.ts, createdAt:Date.now()};
+  if(inUSD){ rec.orig={amount:rawVal(), cur:"USD", rate:usdRate()}; }
+  const keep={amtStr, note:$("note").value};
+  amtStr=""; $("note").value=""; pickedCat=null; when="now"; $("wCustom").value="";
+  const d=new Date(r.ts); if(d.getFullYear()!==viewY || d.getMonth()!==viewM){ viewY=d.getFullYear(); viewM=d.getMonth(); monthPicked=true; }
+  renderEntry();
+  try{ if(barCol){ await barCol.doc().set(rec); } else { barItems.push({id:"b"+Date.now(),...rec}); barSaveLocal(); render(); }
+    flash(`Бар: ${money(rec.amount,2)} · ${rec.note}`); }
+  catch(err){ amtStr=keep.amtStr; $("note").value=keep.note; renderEntry(); flash("Не получилось сохранить. Проверь связь и попробуй ещё раз."); }
+}
+let toastT; function flash(msg){ $("toast").textContent=msg; clearTimeout(toastT); toastT=setTimeout(()=>$("toast").textContent="",3500); }
+
+/* ---------- two calculators: personal / bar SMA, switched by swipe or the pill ---------- */
+let tabBeforeBar = null;
+$("curBtn").addEventListener("pointerdown", e=>e.stopPropagation());
+$("curBtn").addEventListener("click", e=>{ e.stopPropagation(); inUSD=!inUSD; renderEntry(); });
+function setCalc(c, dir){
+  if(c===calc) return;
+  calc=c; pickedCat=null; amtStr=""; $("note").value=""; $("cmt").value="";
+  document.documentElement.classList.toggle("barmode", c==="bar");
+  $("mMe").setAttribute("aria-pressed", String(c==="me")); $("mBar").setAttribute("aria-pressed", String(c==="bar"));
+  $("note").placeholder = c==="bar" ? "Что купил для бара? Можно не писать" : "Что купил? Можно не писать";
+  if(c==="bar"){ tabBeforeBar = tab==="bar" ? tabBeforeBar : tab; tab="bar"; } else if(tab==="bar"){ tab = tabBeforeBar || "list"; }
+  const e=$("entry"); if(dir){ e.classList.add(dir); setTimeout(()=>e.classList.remove(dir),180); }
+  try{ localStorage.setItem("traty-calc", c); }catch(err){}
+  if(navigator.vibrate){ try{ navigator.vibrate(10); }catch(err){} }
+  render();
+}
+$("mMe").onclick=()=>setCalc("me","swr"); $("mBar").onclick=()=>setCalc("bar","swl");
+(function(){ let x0=null,y0=null,ok=false; const e=$("entry");
+  e.addEventListener("touchstart", ev=>{ if(ev.target.closest("#amtBox,.row,input,select")){ ok=false; return; } ok=true; x0=ev.touches[0].clientX; y0=ev.touches[0].clientY; }, {passive:true});
+  e.addEventListener("touchend", ev=>{ if(!ok||x0===null) return; const dx=ev.changedTouches[0].clientX-x0, dy=ev.changedTouches[0].clientY-y0; x0=null;
+    if(Math.abs(dx)>60 && Math.abs(dx)>Math.abs(dy)*1.5){ if(dx<0) setCalc("bar","swl"); else setCalc("me","swr"); } }, {passive:true});
+})();
+$("ncAdd").onclick=()=>{ const n=$("ncName").value.trim(); if(!n){ $("ncName").focus(); return; }
+  if(!barCats.some(c=>c.name.toLowerCase()===n.toLowerCase())) barCats.push({id:n,name:n,kind:$("ncKind").value});
+  pickedCat = (barCats.find(c=>c.name.toLowerCase()===n.toLowerCase())||{}).id; $("ncName").value=""; saveBarCats(); renderEntry(); flash(`Категория «${n}» добавлена`); };
+$("ncName").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); $("ncAdd").click(); } });
+try{ if(localStorage.getItem("traty-calc")==="bar"){ calc="bar"; document.documentElement.classList.add("barmode"); setTimeout(()=>{ $("mMe").setAttribute("aria-pressed","false"); $("mBar").setAttribute("aria-pressed","true"); },0); } }catch(e){}
+
+/* ---------- fixed monthly costs (rent, utilities, therapy) ---------- */
+const FIXED_DEFAULT = {rates:{USD:2.5904, EUR:2.9127}, items:[
+  {id:"rent",name:"Аренда",amount:500,cur:"USD",per:"month"},
+  {id:"psy",name:"Психотерапевт",amount:60,cur:"EUR",per:"week",wd:4},
+  {id:"inet",name:"Интернет",amount:50,cur:"GEL",per:"month"}
+]};
+let fixed = JSON.parse(JSON.stringify(FIXED_DEFAULT));
+let fixedRef = null, fixedSaveT = null, fixedSaving = Promise.resolve();
+const CURS = {GEL:"₾",USD:"$",EUR:"€"};
+const toGEL = it => (+it.amount||0) * (it.cur==="GEL" ? 1 : (+fixed.rates[it.cur]||0));
+const countWd = (y,m,wd) => { let n=0; const dim=new Date(y,m+1,0).getDate(); for(let d=1; d<=dim; d++) if(new Date(y,m,d).getDay()===wd) n++; return n; };
+const fixedFor = (it,y,m) => it.per==="week" ? toGEL(it)*countWd(y,m,it.wd??4) : toGEL(it);
+const fixedMonth = (y,m) => fixed.items.reduce((s,it)=>s+fixedFor(it,y,m),0);
+function loadFixedLocal(){ try{ const f=JSON.parse(localStorage.getItem("traty-fixed")||"null"); if(f&&f.items) fixed=f; }catch(e){} }
+function saveFixed(){
+  clearTimeout(fixedSaveT);
+  fixedSaveT = setTimeout(()=>{
+    const snap = JSON.parse(JSON.stringify(fixed));
+    if(fixedRef){ fixedSaving = fixedSaving.then(()=>fixedRef.set(snap)).catch(()=>flash("Не получилось сохранить постоянные расходы.")); }
+    else { try{ localStorage.setItem("traty-fixed", JSON.stringify(snap)); }catch(e){} }
+  }, 500);
+}
+function renderFixed(){
+  const y=viewY, m=viewM, total=fixedMonth(y,m);
+  const opt=(v,cur)=>`<option value="${v}"${v===cur?" selected":""}>`;
+  let h=`<div style="display:flex;flex-direction:column;gap:12px">
+  <div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+    <div class="kpi"><div class="l">Постоянные за ${esc(MONTHS[m])}</div><div class="v" id="fxTotal">${esc(money(total,0))}</div></div>
+    <div class="kpi"><div class="l">В долларах</div><div class="v" id="fxUsd">$${Math.round(total/(+fixed.rates.USD||1)).toLocaleString("ru-RU")}</div></div></div>
+  <div class="card"><h2>Постоянные расходы</h2><div class="fx">`;
+  fixed.items.forEach((it,ix)=>{
+    h+=`<div class="fxrow" data-ix="${ix}">
+      <input class="fxname" data-f="name" value="${esc(it.name)}" aria-label="Название">
+      <button type="button" class="fxdel" data-del="${ix}" aria-label="Удалить">×</button>
+      <div class="fxline">
+      <input class="fxamt" data-f="amount" inputmode="decimal" value="${it.amount?esc(String(it.amount).replace(".",",")):""}" placeholder="сумма" aria-label="Сумма">
+      <select data-f="cur" aria-label="Валюта">${Object.keys(CURS).map(c=>opt(c,it.cur)+CURS[c]+"</option>").join("")}</select>
+      <select data-f="per" aria-label="Как часто">${opt("month",it.per)}в месяц</option>${opt("week",it.per)}в неделю</option></select>
+      ${it.per==="week"?`<select data-f="wd" aria-label="День недели">${[1,2,3,4,5,6,0].map(d=>opt(String(d),String(it.wd??4))+WD_FULL[d]+"</option>").join("")}</select>`:""}
+      </div>
+      <span class="fxgel" data-gel="${ix}"></span>
+    </div>`; });
+  h+=`</div><button type="button" class="btn" id="fxAdd" style="margin-top:10px">+ Добавить статью</button></div>
+  <div class="card"><h2>Курс к лари</h2><div class="fxrates">
+    <label>$ 1 =<input data-rate="USD" inputmode="decimal" value="${esc(String(fixed.rates.USD).replace(".",","))}"> ₾</label>
+    <label>€ 1 =<input data-rate="EUR" inputmode="decimal" value="${esc(String(fixed.rates.EUR).replace(".",","))}"> ₾</label></div>
+    <p class="note" style="margin:8px 0 0">Курс НБГ на 2 декабря 2026, поправь, если меняешь по другому. Суммы можно менять в любой момент, всё пересчитается.</p></div></div>`;
+  $("view").innerHTML=h; updFixedNums();
+}
+function updFixedNums(){
+  const y=viewY, m=viewM, total=fixedMonth(y,m);
+  document.querySelectorAll("[data-gel]").forEach(el=>{ const it=fixed.items[+el.dataset.gel]; if(!it) return;
+    el.textContent = !(+it.amount) ? "впиши сумму" : it.per==="week" ? `${countWd(y,m,it.wd??4)} × ${money(toGEL(it),0)} = ${money(fixedFor(it,y,m),0)} в ${MONTHS[m]}` : `≈ ${money(toGEL(it),0)} в месяц`; });
+  if($("fxTotal")){ $("fxTotal").textContent=money(total,0); $("fxUsd").textContent="$"+Math.round(total/(+fixed.rates.USD||1)).toLocaleString("ru-RU"); }
+}
+$("view").addEventListener("input", e=>{
+  if(tab!=="fixed") return; const el=e.target;
+  if(el.dataset.rate){ const v=parseFloat(el.value.replace(",",".")); if(v>0){ fixed.rates[el.dataset.rate]=v; saveFixed(); updFixedNums(); } return; }
+  const row=el.closest(".fxrow"); if(!row || !el.dataset.f) return; const it=fixed.items[+row.dataset.ix];
+  const f=el.dataset.f;
+  if(f==="amount"){ it.amount = parseFloat(el.value.replace(",","."))||0; }
+  else if(f==="wd"){ it.wd=+el.value; }
+  else if(f==="per"){ it.per=el.value; if(it.per==="week" && it.wd==null) it.wd=4; saveFixed(); renderFixed(); return; }
+  else it[f]=el.value;
+  saveFixed(); updFixedNums();
+});
+$("view").addEventListener("click", e=>{
+  if(tab!=="fixed") return;
+  const d=e.target.closest("[data-del]");
+  if(d){ const ix=+d.dataset.del; if(d.classList.contains("armed")){ fixed.items.splice(ix,1); saveFixed(); renderFixed(); } else { d.classList.add("armed"); d.textContent="Удалить?"; } return; }
+  if(e.target.id==="fxAdd"){ fixed.items.push({id:"f"+Date.now(),name:"",amount:0,cur:"GEL",per:"month"}); saveFixed(); renderFixed(); const ins=document.querySelectorAll(".fxname"); ins[ins.length-1].focus(); }
+});
+
+/* ---------- bar SMA: month P&L + daily forgotten expenses ---------- */
+const BAR_DEFAULT = [
+  ["Выручка","in",/выручк|касс|доход|оборот/],
+  ["Закупка (себестоимость)","var",/закуп|кег|пиво|пива|алко|вин[оа]|продукт|поставщ/],
+  ["Хоз расходы","var",/хоз|салфет|моющ|стакан|бокал|туалет|бумаг|пакет/],
+  ["Баллоны CO2","var",/co2|со2|баллон|углекисл/],
+  ["Потери по пиву","var",/потер.*пив|пролил|списан/],
+  ["Потери по кухне","var",/потер.*кух|проеб|проёб/],
+  ["Ремонт в баре","var",/ремонт|почин|мастер|сантех|электрик/],
+  ["Апгрейд бара","var",/апгрейд|оборуд|колонк|холодил|мебел|стул|ламп/],
+  ["Кот Игорь","var",/кот|корм/],
+  ["Постер","var",/постер|афиш|печать/],
+  ["Премии","var",/преми/],
+  ["Экстра","var",/экстра/],
+  ["Доп. расходы (штраф)","var",/штраф/],
+  ["Прочее","var",null],
+  ["Аренда","fixed",/аренд/],
+  ["Коммуналка","fixed",/коммун|комун|свет|газ|вода|электр/],
+  ["ЗП бар","fixed",/зп бар|бармен/],
+  ["ЗП кухня","fixed",/зп кух|повар/],
+  ["ЗП ещё","fixed",/зп|зарплат/],
+  ["ORKIN","fixed",/orkin|дезинс/],
+  ["Реклама","fixed",/реклам|таргет|инстаграм|smm/],
+  ["Эквайринг","fixed",/эквайр|терминал|комисси/],
+  ["НДС","fixed",/ндс/],
+  ["1%","fixed",/1%|1 процент/],
+  ["Подоходный","fixed",/подоходн/]
+];
+let barCats = BAR_DEFAULT.map(([name,kind])=>({id:name,name,kind}));
+let barCatsRef = null;
+const BAR_RE = Object.fromEntries(BAR_DEFAULT.map(([n,,re])=>[n,re]));
+const BCAT = () => Object.fromEntries(barCats.map(c=>[c.id,c]));
+const barGuess = s => { s=(s||"").toLowerCase(); if(!s) return "Прочее";
+  for(const c of barCats){ if(c.name.length>2 && s.includes(c.name.toLowerCase())) return c.id; }
+  for(const c of barCats){ const re=BAR_RE[c.id]; if(re && re.test(s)) return c.id; } return "Прочее"; };
+function catOf(id){ if(calc==="bar"){ const c=BCAT()[id]; return c||{id,name:id||"Прочее",kind:"var"}; } return CAT[id]; }
+function catColor(id){ if(calc==="bar"){ const k=(BCAT()[id]||{}).kind; return k==="in"?"var(--c-grocery)":k==="fixed"?"var(--muted)":"var(--accent)"; } return `var(--c-${id})`; }
+function saveBarCats(){ const snap={cats:barCats.map(c=>({id:c.id,name:c.name,kind:c.kind}))};
+  if(barCatsRef) barCatsRef.set(snap).catch(()=>flash("Не получилось сохранить категорию.")); else { try{ localStorage.setItem("traty-barcats",JSON.stringify(snap)); }catch(e){} } }
+const BAR_TEMPLATE = [{name:"Выручка",type:"in",amount:0},{name:"Закупка (себестоимость)",type:"out",amount:0},{name:"НДС",type:"out",amount:0},{name:"1%",type:"out",amount:0},{name:"Подоходный",type:"out",amount:0},{name:"Аренда",type:"out",amount:0},{name:"Коммуналка",type:"out",amount:0},{name:"ЗП бар",type:"out",amount:0},{name:"ЗП кухня",type:"out",amount:0},{name:"ЗП ещё",type:"out",amount:0},{name:"ORKIN",type:"out",amount:0},{name:"Экстра",type:"out",amount:0},{name:"Потери по пиву",type:"out",amount:0},{name:"Хоз расходы",type:"out",amount:0},{name:"Кот Игорь",type:"out",amount:0},{name:"Реклама",type:"out",amount:0},{name:"Доп. расходы (штраф)",type:"out",amount:0},{name:"Премии",type:"out",amount:0},{name:"Баллоны CO2",type:"out",amount:0},{name:"Потери по кухне",type:"out",amount:0},{name:"Ремонт в баре",type:"out",amount:0},{name:"Эквайринг",type:"out",amount:0},{name:"Апгрейд бара",type:"out",amount:0},{name:"Постер",type:"out",amount:0}];
+let barItems = [], barMonths = {}, barCol = null, barMCol = null, barCat = null, barSaveT = null, barSaving = Promise.resolve();
+const mKey = (y,m) => `${y}-${pad(m+1)}`;
+const barRate = mon => +(mon&&mon.usdRate) || +fixed.rates.USD || 1;
+function barLoadLocal(){ try{ barItems=JSON.parse(localStorage.getItem("traty-bar")||"[]"); barMonths=JSON.parse(localStorage.getItem("traty-barm")||"{}"); const bc=JSON.parse(localStorage.getItem("traty-barcats")||"null"); if(bc&&bc.cats) barCats=bc.cats; }catch(e){} }
+function barSaveLocal(){ try{ localStorage.setItem("traty-bar",JSON.stringify(barItems)); localStorage.setItem("traty-barm",JSON.stringify(barMonths)); }catch(e){} }
+function barMonth(y,m){
+  const k=mKey(y,m); if(barMonths[k]) return barMonths[k];
+  // new month: copy line names (not amounts) from the latest earlier month, else the template
+  const prev=Object.keys(barMonths).filter(x=>x<k).sort().pop();
+  const lines=(prev?barMonths[prev].lines:BAR_TEMPLATE).map(l=>({name:l.name,type:l.type,amount:0}));
+  return {lines, fresh:true};
+}
+function saveBarMonth(y,m){
+  const k=mKey(y,m); const d=barMonths[k]; if(!d) return; delete d.fresh; if(!d.usdRate) d.usdRate=+fixed.rates.USD||0;
+  clearTimeout(barSaveT);
+  barSaveT=setTimeout(()=>{ const snap=JSON.parse(JSON.stringify(d));
+    if(barMCol){ barSaving=barSaving.then(()=>barMCol.doc(k).set(snap)).catch(()=>flash("Не получилось сохранить цифры бара.")); } else barSaveLocal(); }, 500);
+}
+const barInMonth = (y,m) => barItems.filter(i=>{ const d=new Date(i.ts); return d.getFullYear()===y && d.getMonth()===m; }).sort((a,b)=>b.ts-a.ts);
+const smaPersonal = (y,m) => inMonth(y,m).filter(i=>i.cat==="smafix"||i.cat==="smaup");
+function barCalc(y,m){
+  const mon=barMonth(y,m), daily=barInMonth(y,m), pers=smaPersonal(y,m), bc=BCAT();
+  const recBy={}; daily.forEach(i=>{ recBy[i.cat]=(recBy[i.cat]||0)+i.amount; });
+  pers.forEach(i=>{ const k=i.cat==="smafix"?"Ремонт в баре":"Апгрейд бара"; recBy[k]=(recBy[k]||0)+i.amount; });
+  const lines=mon.lines.map((l,ix)=>({...l, ix, rec:recBy[l.name]||0}));
+  const named=new Set(mon.lines.map(l=>l.name));
+  Object.keys(recBy).filter(k=>!named.has(k)).forEach(k=>lines.push({name:k, type:(bc[k]&&bc[k].kind==="in")?"in":"out", amount:0, rec:recBy[k], extra:true}));
+  const tot=l=>(+l.amount||0)+l.rec;
+  const inc=lines.filter(l=>l.type==="in").reduce((s,l)=>s+tot(l),0), out=lines.filter(l=>l.type!=="in").reduce((s,l)=>s+tot(l),0);
+  return {mon,daily,pers,lines,inc,out,profit:inc-out,tot};
+}
+function renderBar(){
+  const y=viewY, m=viewM, C=barCalc(y,m), {mon,lines,inc,out,profit,tot}=C;
+  const opt=(v,c)=>`<option value="${v}"${v===c?" selected":""}>`;
+  let h=`<div style="display:flex;flex-direction:column;gap:12px">
+  <div class="kpis">
+    <div class="kpi"><div class="l">Выручка</div><div class="v" id="bInc">${esc(money(inc,0))}</div></div>
+    <div class="kpi"><div class="l">Расходы</div><div class="v" id="bOut">${esc(money(out,0))}</div></div>
+    <div class="kpi"><div class="l">${profit>=0?"Прибыль":"Убыток"}</div><div class="v" id="bProf" style="color:${profit>=0?"var(--c-grocery)":"var(--danger)"}">${esc(money(Math.abs(profit),0))}</div><div class="l" id="bUsd" style="margin-top:2px">${profit<0?"−":""}$${Math.round(Math.abs(profit)/barRate(mon)).toLocaleString("ru-RU")}</div></div></div>
+  <p class="note" style="margin:0">Траты бара записываются в калькуляторе сверху: переключи на «Бар SMA» или смахни его в сторону.</p>
+  <div class="card"><h2>Итоги месяца</h2><p class="note" style="margin:-4px 0 8px">Сюда вписываешь главные цифры по итогу месяца. Траты из калькулятора сами добавляются к строке своей категории.</p>
+  <div class="fxrates" style="margin-bottom:8px"><label>Курс $ на день ввода: 1 $ =<input id="barRateIn" inputmode="decimal" value="${esc(String(barRate(mon)).replace(".",","))}"> ₾</label></div><div class="fx">`;
+  lines.forEach(l=>{ const recTxt = l.rec ? `+ ${money(l.rec,2)} из записей · ` : "";
+    if(l.extra){ h+=`<div class="fxrow"><span class="fxname">${esc(l.name)}</span><span></span><span class="fxgel">${esc(money(l.rec,2))} из записей · <span data-brun-x="${esc(l.name)}"></span></span></div>`; return; }
+    h+=`<div class="fxrow" data-bix="${l.ix}">
+      <input class="fxname" data-bf="name" value="${esc(l.name)}" aria-label="Название">
+      <button type="button" class="fxdel" data-bdel="${l.ix}" aria-label="Удалить">×</button>
+      <div class="fxline"><input class="fxamt" data-bf="amount" inputmode="decimal" value="${l.amount?esc(String(l.amount).replace(".",",")):""}" placeholder="сумма" aria-label="Сумма">
+      <select data-bf="type" aria-label="Тип">${opt("in",l.type)}доход</option>${opt("out",l.type)}расход</option></select></div><span class="fxgel">${esc(recTxt)}<span data-brun="${l.ix}"></span></span></div>`; });
+  h+=`</div><button type="button" class="btn" id="barAddLine" style="margin-top:10px">+ Добавить строку</button></div>`;
+  const rows=lines.filter(l=>l.type!=="in"&&tot(l)>0).map(l=>[l.name||"Без названия",tot(l)]).sort((a,b)=>b[1]-a[1]); const mx=rows.length?rows[0][1]:1;
+  if(rows.length) h+=`<div class="card"><h2>Куда уходят деньги бара</h2><div class="hb">`+rows.map(([n,v])=>`<div class="hrow"><span class="name">${esc(n)}</span><span class="val">${esc(money(v,0))}<small>${out?Math.round(v/out*100):0}%</small></span><div class="track"><div class="fill" style="width:${(v/mx*100).toFixed(1)}%;background:var(--accent)"></div></div></div>`).join("")+`</div>${inc?`<p class="note" style="margin:10px 0 0">Рентабельность: ${Math.round(profit/inc*100)}% от выручки.</p>`:""}</div>`;
+  const all=[...C.daily.map(i=>({...i,src:"bar"})),...C.pers.map(i=>({...i,src:"me"}))].sort((a,b)=>b.ts-a.ts);
+  if(all.length) h+=`<div class="card"><h2>Записи бара за ${esc(MONTHS[m])}</h2><div class="tops">`+all.map(i=>{ const d=new Date(i.ts); return `<div><span>${d.getDate()} ${MONTHS_G[d.getMonth()]} · ${esc(i.note)} <small>${esc(i.src==="me"?CAT[i.cat].name:i.cat)}${i.comment?" · "+esc(i.comment):""}</small></span><span style="display:flex;gap:8px;align-items:center"><b>${esc(money(i.amount,2))}</b>${i.src==="bar"?`<button type="button" class="fxdel" data-bidel="${esc(i.id)}" aria-label="Удалить">×</button>`:""}</span></div>`; }).join("")+`</div></div>`;
+  const ms=[]; for(let k=5;k>=0;k--){ let yy=y, mm=m-k; while(mm<0){mm+=12;yy--;} const c=barCalc(yy,mm); ms.push({yy,mm,p:c.profit,has:!!barMonths[mKey(yy,mm)]||c.out>0,r:barRate(barMonths[mKey(yy,mm)])}); }
+  if(ms.filter(x=>x.has).length>1) h+=`<div class="card"><h2>Прибыль по месяцам</h2><div class="tops">`+ms.filter(x=>x.has).map(x=>`<div><span>${cap(MONTHS[x.mm])}</span><b style="color:${x.p>=0?"var(--c-grocery)":"var(--danger)"}">${x.p>=0?"+":"−"}${esc(money(Math.abs(x.p),0))} · $${Math.round(Math.abs(x.p)/x.r).toLocaleString("ru-RU")}</b></div>`).join("")+`</div></div>`;
+  h+=`</div>`;
+  $("view").innerHTML=h; barRun();
+}
+function barRun(){ const C=barCalc(viewY,viewM); let run=0; C.lines.forEach(l=>{ run += (l.type==="in"?1:-1)*C.tot(l);
+  const el = l.extra ? document.querySelector(`[data-brun-x="${CSS.escape(l.name)}"]`) : document.querySelector(`[data-brun="${l.ix}"]`); if(el) el.textContent=`остаток ${money(run,0)}`; }); }
+function barNums(){
+  const C=barCalc(viewY,viewM), p=C.profit;
+  $("bInc").textContent=money(C.inc,0); $("bOut").textContent=money(C.out,0); $("bProf").textContent=money(Math.abs(p),0);
+  $("bProf").style.color=p>=0?"var(--c-grocery)":"var(--danger)"; $("bProf").previousElementSibling.textContent=p>=0?"Прибыль":"Убыток";
+  $("bUsd").textContent=(p<0?"−":"")+"$"+Math.round(Math.abs(p)/barRate(C.mon)).toLocaleString("ru-RU");
+}
+function ensureMonth(){ const k=mKey(viewY,viewM); if(!barMonths[k]) barMonths[k]=barMonth(viewY,viewM); return barMonths[k]; }
+$("view").addEventListener("input", e=>{
+  if(tab!=="bar") return; const el=e.target;
+  if(el.id==="barRateIn"){ const v=parseFloat(el.value.replace(",",".")); if(v>0){ const mon=ensureMonth(); mon.usdRate=v; saveBarMonth(viewY,viewM); barNums(); } return; }
+  const row=el.closest("[data-bix]"); if(!row||!el.dataset.bf) return;
+  const mon=ensureMonth(); const l=mon.lines[+row.dataset.bix];
+  if(el.dataset.bf==="amount") l.amount=parseFloat(el.value.replace(",","."))||0; else l[el.dataset.bf]=el.value;
+  saveBarMonth(viewY,viewM); barNums(); barRun();
+});
+$("view").addEventListener("click", async e=>{
+  if(tab!=="bar") return;
+  const d=e.target.closest("[data-bdel]");
+  if(d){ if(d.classList.contains("armed")){ ensureMonth().lines.splice(+d.dataset.bdel,1); saveBarMonth(viewY,viewM); renderBar(); } else { d.classList.add("armed"); d.textContent="Удалить?"; } return; }
+  const di=e.target.closest("[data-bidel]");
+  if(di){ if(!di.classList.contains("armed")){ di.classList.add("armed"); di.textContent="Удалить?"; return; }
+    const id=di.dataset.bidel; if(barCol){ try{ await barCol.doc(id).delete(); }catch(err){ flash("Не получилось удалить."); } } else { barItems=barItems.filter(i=>i.id!==id); barSaveLocal(); renderBar(); } return; }
+  if(e.target.id==="barAddLine"){ ensureMonth().lines.push({name:"",type:"out",amount:0}); saveBarMonth(viewY,viewM); renderBar(); const ins=document.querySelectorAll("[data-bix] .fxname"); ins[ins.length-1].focus(); return; }
+
+});
+
+/* ---------- month + tabs ---------- */
+const now = new Date();
+let viewY = now.getFullYear(), viewM = now.getMonth(), tab = "list";
+try{ const t=localStorage.getItem("traty-tab"); if(t==="stats"||t==="list"||t==="fixed"||t==="bar") tab=t; }catch(e){}
+let monthPicked = false;
+$("mPrev").onclick=()=>{ monthPicked=true; viewM--; if(viewM<0){viewM=11;viewY--;} render(); };
+$("mNext").onclick=()=>{ monthPicked=true; viewM++; if(viewM>11){viewM=0;viewY++;} render(); };
+$("tabList").onclick=()=>{ tab="list"; try{localStorage.setItem("traty-tab",tab);}catch(e){} render(); };
+$("tabStats").onclick=()=>{ tab="stats"; try{localStorage.setItem("traty-tab",tab);}catch(e){} render(); };
+$("tabBar").onclick=()=>{ tab="bar"; try{localStorage.setItem("traty-tab",tab);}catch(e){} render(); };
+$("tabFixed").onclick=()=>{ tab="fixed"; try{localStorage.setItem("traty-tab",tab);}catch(e){} render(); };
+const inMonth = (y,m) => items.filter(i=>{ const d=new Date(i.ts); return d.getFullYear()===y && d.getMonth()===m; });
+
+function render(){
+  // first load: if the current month is empty, open the latest month that has data
+  if(!monthPicked && items.length && !inMonth(viewY,viewM).length){ const d=new Date(items[0].ts); viewY=d.getFullYear(); viewM=d.getMonth(); }
+  $("mLabel").textContent = cap(MONTHS[viewM]) + " " + viewY;
+  $("tabList").setAttribute("aria-selected", String(tab==="list"));
+  $("tabStats").setAttribute("aria-selected", String(tab==="stats"));
+  $("tabFixed").setAttribute("aria-selected", String(tab==="fixed"));
+  $("tabBar").setAttribute("aria-selected", String(tab==="bar"));
+  renderEntry();
+  if(tab==="bar"){ const a=document.activeElement; if(!(a && $("view").contains(a) && a.tagName!=="BUTTON")) renderBar(); return; }
+  if(tab==="fixed"){ const a=document.activeElement; if(!(a && $("view").contains(a) && a.tagName!=="BUTTON")) renderFixed(); return; }
+  const list = inMonth(viewY,viewM);
+  if(mode==="loading"){ $("view").innerHTML = `<div class="card empty">Загружаю записи…</div>`; return; }
+  if(!list.length){ $("view").innerHTML = `<div class="card empty">За ${esc(MONTHS[viewM])} записей нет.<br>Введи сумму и что купил в поле сверху, например «8 кофе».</div>`; return; }
+  tab==="list" ? renderList(list) : renderStats(list);
+}
+
+function renderList(list){
+  const groups = new Map();
+  list.forEach(i=>{ const k=dayKey(new Date(i.ts)); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(i); });
+  const approx = list.some(i=>i.approx);
+  let h = approx ? `<p class="note">Записи из блокнота за ноябрь были без дат, поэтому я разложил их по дням месяца по порядку. Нажми на запись, чтобы поправить дату.</p>` : "";
+  for(const [k,arr] of groups){
+    const d = new Date(arr[0].ts); const we=isWE(d); const sum=arr.filter(isDaily).reduce((s,i)=>s+i.amount,0);
+    h += `<div class="day"><div class="dayh"><span class="d">${d.getDate()} ${MONTHS_G[d.getMonth()]}, ${WD_FULL[d.getDay()]}${we?' <span class="pill we">выходной</span>':""}</span><span class="sum">${esc(money(sum,2))}</span></div><div class="items">`;
+    arr.forEach(i=>{ const t=new Date(i.ts);
+      h += `<button class="it" data-id="${esc(i.id)}"><span class="dot" style="background:var(--c-${CAT[i.cat]?i.cat:"other"})"></span><span class="t"><div class="n">${esc(i.note)}${isSep(i)?' <span class="pill">вне итога</span>':isUtil(i)?' <span class="pill">коммуналка</span>':""}</div>${i.comment?`<div class="m">${esc(i.comment)}</div>`:""}<div class="m">${esc((CAT[i.cat]||CAT.other).name)}${i.cat==="moto"&&MOTO_NAME[i.sub]?" · "+MOTO_NAME[i.sub]:""} · ${i.approx?"время примерное":pad(t.getHours())+":"+pad(t.getMinutes())}</div></span><span class="a">${esc(money(i.amount,2))}${i.orig?`<div class="m" style="text-align:right">${i.orig.amount} $</div>`:""}</span></button>`; });
+    h += `</div></div>`;
+  }
+  $("view").innerHTML = h;
+}
+
+function renderStats(all){
+  const list = all.filter(isDaily), sepList = all.filter(isSep), utilList = all.filter(isUtil);
+  const sepCard = () => { if(!sepList.length) return "";
+    const by={}; sepList.forEach(i=>{ (by[i.cat]=by[i.cat]||[]).push(i); });
+    const allTime={}; items.filter(isSep).forEach(i=>{ allTime[i.cat]=(allTime[i.cat]||0)+i.amount; });
+    let s=`<div class="card"><h2>Отдельные статьи · не входят в итог</h2><div class="tops">`;
+    for(const c of CATS.filter(c=>c.sep)){ const arr=by[c.id]; if(!arr) continue; const sum=arr.reduce((a,i)=>a+i.amount,0);
+      s+=`<div><span><span class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c-${c.id});margin-right:6px"></span>${esc(c.name)} <small>× ${arr.length} · за всё время ${esc(money(allTime[c.id],0))}</small></span><b>${esc(money(sum,2))}</b></div>`;
+      arr.forEach(i=>{ const d=new Date(i.ts); s+=`<div><span><small>${d.getDate()} ${MONTHS_G[d.getMonth()]} · ${esc(i.note)}${i.comment?" · "+esc(i.comment):""}</small></span><small>${esc(money(i.amount,2))}</small></div>`; }); }
+    return s+`</div></div>`; };
+  if(!list.length && !utilList.length){ $("view").innerHTML = `<div style="display:flex;flex-direction:column;gap:12px"><div class="card empty">Обычных трат за ${esc(MONTHS[viewM])} нет.</div>${sepCard()}</div>`; return; }
+  const total = list.reduce((s,i)=>s+i.amount,0);
+  const daysInMonth = new Date(viewY,viewM+1,0).getDate();
+  const isCur = viewY===now.getFullYear() && viewM===now.getMonth();
+  const daysCounted = isCur ? now.getDate() : daysInMonth;
+  // weekday vs weekend, per calendar day
+  let wdDays=0, weDays=0, wdSum=0, weSum=0; const perWd=[0,0,0,0,0,0,0], cntWd=[0,0,0,0,0,0,0];
+  for(let d=1; d<=daysCounted; d++){ const dt=new Date(viewY,viewM,d); cntWd[dt.getDay()]++; isWE(dt)?weDays++:wdDays++; }
+  list.forEach(i=>{ const dt=new Date(i.ts); perWd[dt.getDay()]+=i.amount; isWE(dt)?weSum+=i.amount:wdSum+=i.amount; });
+  const wdAvg = wdDays? wdSum/wdDays:0, weAvg = weDays? weSum/weDays:0;
+  let verdict = "";
+  if(wdAvg>0 && weAvg>0){ const r=weAvg/wdAvg; verdict = r>=1.1 ? `В выходной день ты тратишь в ${r.toFixed(1).replace(".",",")} раза больше, чем в будний.` : r<=0.9 ? `В будни тратишь больше: в ${(1/r).toFixed(1).replace(".",",")} раза за день.` : "В будни и выходные тратишь примерно одинаково."; }
+  // categories
+  const byCat = {}; list.forEach(i=>{ const c=CAT[i.cat]?i.cat:"other"; byCat[c]=(byCat[c]||0)+i.amount; });
+  const cats = Object.entries(byCat).sort((a,b)=>b[1]-a[1]); const maxC = cats.length?cats[0][1]:1;
+  const catCount = {}; list.forEach(i=>{ const c=CAT[i.cat]?i.cat:"other"; catCount[c]=(catCount[c]||0)+1; });
+  // weekdays Mon..Sun, average per day
+  const order=[1,2,3,4,5,6,0]; const avgWd = order.map(k=>cntWd[k]?perWd[k]/cntWd[k]:0); const maxW=Math.max(...avgWd,1);
+  // months: last 6 ending at view month
+  const months=[]; for(let k=5;k>=0;k--){ let y=viewY, m=viewM-k; while(m<0){m+=12;y--;} months.push({y,m,sum:inMonth(y,m).filter(isDaily).reduce((s,i)=>s+i.amount,0)}); }
+  const maxM = Math.max(...months.map(x=>x.sum),1);
+  // top notes
+  const byNote=new Map(); list.forEach(i=>{ const k=i.note.toLowerCase().replace(/\s+/g," ").trim(); const e=byNote.get(k)||{note:i.note,sum:0,n:0}; e.sum+=i.amount; e.n++; byNote.set(k,e); });
+  const tops=[...byNote.values()].sort((a,b)=>b.sum-a.sum).slice(0,6);
+  const approx = list.some(i=>i.approx);
+
+  let h = `<div style="display:flex;flex-direction:column;gap:12px">`;
+  h += `<div class="kpis">
+    <div class="kpi"><div class="l">Всего за месяц</div><div class="v">${esc(money(total,0))}</div></div>
+    <div class="kpi"><div class="l">В среднем в день</div><div class="v">${esc(money(total/daysCounted,0))}</div></div>
+    <div class="kpi"><div class="l">Записей</div><div class="v">${list.length} <small>шт.</small></div></div></div>`;
+  { const fx=fixedMonth(viewY,viewM); const once = (byCat.util||0)+(byCat.phone||0)+(byCat.subs||0)+(byCat.moto||0); const varProj = isCur ? (total-once)/daysCounted*daysInMonth+once : total; const all=fx+varProj+utilList.reduce((s,i)=>s+i.amount,0);
+    const isUtilFx = it => /интернет|internet|коммунал/i.test(it.name||"");
+    const utilFx = fixed.items.filter(isUtilFx).reduce((s,it)=>s+fixedFor(it,viewY,viewM),0); const utilVar = utilList.reduce((s,i)=>s+i.amount,0);
+    const fxTop=fixed.items.filter(it=>!isUtilFx(it)).map(it=>[it.name||"Без названия",fixedFor(it,viewY,viewM)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+    h += `<div class="card"><h2>Реальная стоимость жизни${isCur?" · прогноз на месяц":""}</h2><div class="col2">
+      <div><span>Повседневные траты${isCur?` <small class="note">(${esc(money(total,0))} уже, ${daysCounted} из ${daysInMonth} дн.)</small>`:""}</span><b>${esc(money(varProj,0))}</b></div>
+      ${utilFx+utilVar>0?`<div data-tip="${esc("Интернет и другие постоянные "+money(utilFx,0)+" + вода, газ, свет "+money(utilVar,0))}"><span>Коммуналка <small class="note">с интернетом</small></span><b>${esc(money(utilFx+utilVar,0))}</b></div>`:""}
+      ${fxTop.map(([n,v])=>`<div><span>${esc(n)}</span><b>${esc(money(v,0))}</b></div>`).join("")}
+      <div class="tot"><span>Итого в месяц</span><span>${esc(money(all,0))} · $${Math.round(all/(+fixed.rates.USD||1)).toLocaleString("ru-RU")}</span></div>
+      <div><span>В день</span><b>${esc(money(all/daysInMonth,0))}</b></div></div>
+      ${fixed.items.some(it=>!(+it.amount))?`<p class="note" style="margin:8px 0 0">Не у всех постоянных статей есть сумма. Впиши их во вкладке «Постоянные».</p>`:""}</div>`;
+    const sc = k => (isCur ? (byCat[k]||0)/daysCounted*daysInMonth : (byCat[k]||0));
+    const ideas=[
+      ["НДС с бензина и магазина через компанию", list.filter(vatable).reduce((s,i)=>s+i.amount,0)*18/118*(isCur?daysInMonth/daysCounted:1)],
+      ["Доставка: готовить дома через раз", sc("delivery")/2],
+      ["Бар и алкоголь: на треть меньше", sc("bar")/3],
+      ["Кафе и кофе: на треть меньше", sc("cafe")/3],
+      ["Такси: часть поездок пешком или на транспорте", sc("taxi")/2]
+    ].filter(x=>x[1]>=5).sort((a,b)=>b[1]-a[1]);
+    if(ideas.length){ const sum=ideas.reduce((s,x)=>s+x[1],0);
+      h += `<div class="card"><h2>Где можно сэкономить</h2><div class="col2">${ideas.map(([n,v])=>`<div><span>${esc(n)}</span><b>−${esc(money(v,0))}</b></div>`).join("")}
+        <div class="tot"><span>Всего в месяц</span><span>−${esc(money(sum,0))}</span></div><div><span>За год</span><b>−${esc(money(sum*12,0))}</b></div></div>
+        <p class="note" style="margin:8px 0 0">Это прикидка по твоим тратам за месяц: что будет, если чуть урезать самые гибкие статьи. Это ${Math.round(sum/all*100)}% от стоимости жизни.</p></div>`; } }
+  if(approx) h += `<p class="note">Даты ноябрьских записей из блокнота примерные, поэтому разбивка по дням недели за ноябрь условная. С новыми записями она станет точной.</p>`;
+  h += `<div class="card"><h2>Будни и выходные</h2><div class="vs">
+    <div class="side"><div class="lab">Будний день</div><div class="big">${esc(money(wdAvg,0))}</div><div class="sub">в среднем · всего ${esc(money(wdSum,0))} за ${wdDays} дн.</div></div>
+    <div class="side we"><div class="lab">Выходной день</div><div class="big">${esc(money(weAvg,0))}</div><div class="sub">в среднем · всего ${esc(money(weSum,0))} за ${weDays} дн.</div></div>
+  </div>${verdict?`<div class="verdict">${esc(verdict)}</div>`:""}</div>`;
+  h += `<div class="card"><h2>По категориям</h2><div class="hb">` + cats.map(([c,s])=>`<div class="hrow" data-tip="${esc(CAT[c].name+": "+money(s,2)+", "+catCount[c]+" записей")}"><span class="name"><span class="dot" style="background:var(--c-${c})"></span>${esc(CAT[c].name)}</span><span class="val">${esc(money(s,0))}<small>${Math.round(s/total*100)}%</small></span><div class="track"><div class="fill" style="width:${(s/maxC*100).toFixed(1)}%;background:var(--c-${c})"></div></div></div>`).join("") + `</div></div>`;
+  h += `<div class="card"><h2>По дням недели, в среднем за день</h2><div class="vbars">` + order.map((k,ix)=>{ const v=avgWd[ix]; const we=k===0||k===6; return `<div class="vb" data-tip="${esc(WD_FULL[k]+": в среднем "+money(v,2)+" · всего "+money(perWd[k],2)+" за "+cntWd[k]+" дн.")}"><span class="num">${v?Math.round(v):""}</span><span class="col" style="height:${(v/maxW*82).toFixed(1)}%;background:${we?"var(--weekend)":"var(--accent)"}"></span></div>`; }).join("") + `</div><div class="vlabels">` + order.map(k=>`<span class="${k===0||k===6?"we":""}">${WD[k]}</span>`).join("") + `</div><div class="legend"><span><i style="background:var(--accent)"></i>будни</span><span><i style="background:var(--weekend)"></i>выходные</span></div></div>`;
+  h += `<div class="card"><h2>По месяцам</h2><div class="vbars m6">` + months.map(x=>`<div class="vb" data-tip="${esc(cap(MONTHS[x.m])+" "+x.y+": "+money(x.sum,2))}"><span class="num">${x.sum?Math.round(x.sum):""}</span><span class="col" style="height:${(x.sum/maxM*82).toFixed(1)}%;background:${x.y===viewY&&x.m===viewM?"var(--accent)":"var(--c-other)"}"></span></div>`).join("") + `</div><div class="vlabels m6">` + months.map(x=>`<span>${MONTHS[x.m].slice(0,3)}</span>`).join("") + `</div></div>`;
+  { const slots=[[3,9,"Будни, утро"],[3,14,"Будни, день"],[3,20,"Будни, вечер"],[6,10,"Выходные, утро"],[6,14,"Выходные, день"],[6,20,"Выходные, вечер"]];
+    const rows=slots.map(([wd,hr,lab])=>{ const d=new Date(); d.setHours(hr,0,0,0); while(d.getDay()!==wd) d.setDate(d.getDate()-1);
+      const ps=predict(null,d.getTime(),2); return ps.length?`<div><span>${esc(lab)}</span><b>${ps.map(p=>esc(p.note)+" ~"+esc(money(p.amount))).join(", ")}</b></div>`:""; }).join("");
+    if(rows) h += `<div class="card"><h2>Что ты обычно берёшь</h2><div class="tops">${rows}</div><p class="note" style="margin:8px 0 0">По этим привычкам приложение подсказывает трату на экране ввода. Чем больше записей со временем, тем точнее.</p></div>`; }
+  { const subs=list.filter(i=>i.cat==="subs");
+    if(subs.length){ const by=new Map(); subs.forEach(i=>{ const k=normKey(i.note); const e=by.get(k)||{note:i.note,sum:0,n:0}; e.sum+=i.amount; e.n++; by.set(k,e); });
+      const sum=subs.reduce((s,i)=>s+i.amount,0);
+      h += `<div class="card"><h2>Подписки · ${esc(money(sum,2))} за месяц</h2><div class="tops">` + [...by.values()].sort((a,b)=>b.sum-a.sum).map(e=>`<div><span>${esc(e.note)}${e.n>1?` <small>× ${e.n}</small>`:""}</span><b>${esc(money(e.sum,2))}</b></div>`).join("") + `</div><p class="note" style="margin:8px 0 0">В год при таком темпе: ${esc(money(sum*12,0))}</p></div>`; } }
+  { const vat=v=>v*18/118; const grp=(f)=>list.filter(i=>vatable(i)&&f(i)).reduce((s,i)=>s+i.amount,0);
+    const f=grp(i=>i.cat==="fuel"), g=grp(i=>i.cat==="grocery"), mo=grp(i=>i.cat==="moto"), tot=f+g+mo;
+    const nv=list.filter(i=>noVat(i)&&(i.cat==="fuel"||i.cat==="grocery"||i.cat==="moto")); const nvSum=nv.reduce((s,i)=>s+i.amount,0);
+    const yearK = isCur ? 365/daysCounted : 12;
+    if(tot||nvSum) h += `<div class="card"><h2>НДС, который ты не вернул</h2><div class="tops">
+      ${f?`<div><span>Бензин <small>${esc(money(f,0))}</small></span><b>${esc(money(vat(f),2))}</b></div>`:""}
+      ${g?`<div><span>Магазин <small>${esc(money(g,0))}</small></span><b>${esc(money(vat(g),2))}</b></div>`:""}
+      ${mo?`<div><span>Мотоцикл: бензин и запчасти <small>${esc(money(mo,0))}</small></span><b>${esc(money(vat(mo),2))}</b></div>`:""}
+      <div><span><b>Мог бы сэкономить за месяц</b></span><b>${esc(money(vat(tot),2))}</b></div>
+      <div><span><b>За год</b> <small>в таком темпе</small></span><b>${esc(money(vat(tot)*yearK,0))}</b></div>
+      ${nvSum?`<div><span>Покупки без НДС <small>× ${nv.length}, вернуть нечего</small></span><small>${esc(money(nvSum,2))}</small></div>`:""}</div>
+      <p class="note" style="margin:8px 0 0">Считаются покупки, где НДС был в чеке, но ты не провёл их на компанию. Если в описании написать «без НДС», покупка сюда не попадёт. НДС 18% уже в цене, поэтому его доля 18/118, около 15,3% от суммы.</p></div>`; }
+  { const mm=list.filter(i=>i.cat==="moto");
+    if(mm.length){ const by={}; mm.forEach(i=>{ const k=MOTO_NAME[i.sub]||"Другое"; by[k]=(by[k]||0)+i.amount; }); const sum=mm.reduce((s,i)=>s+i.amount,0);
+      h += `<div class="card"><h2>Мотоцикл · ${esc(money(sum,2))} за месяц</h2><div class="tops">` + Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(money(v,2))}</b></div>`).join("") + `</div>` +
+        `<div class="tops" style="margin-top:6px">` + mm.map(i=>{ const d=new Date(i.ts); return `<div><span><small>${d.getDate()} ${MONTHS_G[d.getMonth()]} · ${esc(i.note)}${i.comment?" · "+esc(i.comment):""}</small></span><small>${esc(money(i.amount,2))}</small></div>`; }).join("") + `</div></div>`; } }
+  h += sepCard();
+  h += `<div class="card"><h2>На что ушло больше всего</h2><div class="tops">` + tops.map(t=>`<div><span>${esc(t.note)} <small>× ${t.n}</small></span><b>${esc(money(t.sum,2))}</b></div>`).join("") + `</div></div>`;
+  h += `</div>`;
+  $("view").innerHTML = h;
+}
+
+/* tooltip */
+const tip=$("tip");
+document.addEventListener("pointerover", e=>{ const t=e.target.closest("[data-tip]"); if(!t){ tip.hidden=true; return; } tip.textContent=t.dataset.tip; tip.hidden=false; });
+document.addEventListener("pointermove", e=>{ if(tip.hidden) return; const x=Math.min(e.clientX+12, innerWidth-tip.offsetWidth-8); tip.style.left=x+"px"; tip.style.top=(e.clientY-tip.offsetHeight-12)+"px"; });
+document.addEventListener("scroll", ()=>tip.hidden=true, {passive:true});
+
+/* edit sheet */
+$("view").addEventListener("click", e=>{ const b=e.target.closest(".it"); if(b) openEdit(b.dataset.id); });
+function openEdit(id){
+  const it = items.find(i=>i.id===id); if(!it) return;
+  let cat = CAT[it.cat]?it.cat:"other";
+  const s=$("scrim");
+  s.innerHTML = `<div class="sheet" role="dialog" aria-label="Изменить трату">
+    <h3>Изменить трату</h3>
+    <label>Сумма, ${CUR}<input id="eAmt" inputmode="decimal" value="${esc(String(it.amount).replace(".",","))}"></label>
+    <label>Описание<input id="eNote" value="${esc(it.note)}"></label>
+    <label>Мотоцикл: что это<select id="eSub" style="font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--paper);color:var(--ink)"><option value="">—</option>${MOTO_SUBS.map(([id,n])=>`<option value="${id}"${it.sub===id?" selected":""}>${n}</option>`).join("")}</select></label>
+    <label>Комментарий<input id="eCmt" value="${esc(it.comment||"")}" placeholder="Необязательно"></label>
+    <div class="wrapchips" id="eCats">${CHIP_CATS.map(c=>`<button type="button" class="chip" data-cat="${c.id}" aria-pressed="${c.id===cat}"><span class="dot" style="background:var(--c-${c.id})"></span>${esc(c.name)}</button>`).join("")}</div>
+    <label>Дата и время<input id="eWhen" type="datetime-local" value="${toLocalInput(it.ts)}"></label>
+    <div class="acts"><button class="btn del" id="eDel">Удалить</button><span style="display:flex;gap:8px"><button class="btn" id="eCancel">Отмена</button><button class="btn pri" id="eSave">Сохранить</button></span></div>
+  </div>`;
+  s.hidden=false;
+  const close=()=>{ s.hidden=true; s.innerHTML=""; };
+  s.onclick = ev=>{ if(ev.target===s) close(); };
+  $("eCats").onclick = ev=>{ const b=ev.target.closest("[data-cat]"); if(!b) return; cat=b.dataset.cat; $("eCats").querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed", String(x.dataset.cat===cat))); };
+  $("eCancel").onclick = close;
+  $("eSave").onclick = async ()=>{
+    const amount = parseFloat($("eAmt").value.replace(",",".")); if(!(amount>0)){ $("eAmt").focus(); return; }
+    const t = new Date($("eWhen").value).getTime();
+    const patch = {amount:Math.round(amount*100)/100, note:cap($("eNote").value.trim())||"Без описания", cat, ts: isNaN(t)?it.ts:t, comment:$("eCmt").value.trim(), sub: cat==="moto" ? ($("eSub").value||motoSubGuess($("eNote").value)||"") : ""};
+    if(!isNaN(t) && t!==it.ts) patch.approx=false;
+    try{ await updItem(id, patch); close(); flash("Сохранено"); }catch(err){ flash("Не получилось сохранить изменения."); }
+  };
+  const del=$("eDel");
+  del.onclick = async ()=>{
+    if(!del.classList.contains("armed")){ del.classList.add("armed"); del.textContent="Точно удалить?"; return; }
+    try{ await delItem(id); close(); flash("Удалено"); }catch(err){ flash("Не получилось удалить."); }
+  };
+  document.addEventListener("keydown", function k(ev){ if(ev.key==="Escape"){ close(); document.removeEventListener("keydown",k); } });
+}
+
+
+/* ---------- sync setup ---------- */
+function openSetup(){ const c=GHDB.cfg(); if(c){ $("ghOwner").value=c.owner; $("ghRepo").value=c.repo; $("ghToken").value=c.token; }
+  $("ghOff").hidden=!c; $("ghMsg").textContent=""; $("setup").hidden=false; }
+$("sync").onclick=openSetup;
+$("ghClose").onclick=()=>{ $("setup").hidden=true; };
+$("setup").addEventListener("click", e=>{ if(e.target===$("setup")) $("setup").hidden=true; });
+$("ghGo").onclick=async()=>{ const o=$("ghOwner").value.trim(), r=$("ghRepo").value.trim(), k=$("ghToken").value.trim();
+  if(!o||!r||!k){ $("ghMsg").textContent="Заполни все три поля."; return; }
+  $("ghGo").disabled=true; $("ghMsg").style.color="var(--muted)"; $("ghMsg").textContent="Проверяю…";
+  try{ await GHDB.connect(o,r,k); $("ghMsg").style.color="var(--accent)"; $("ghMsg").textContent="Готово, данные синхронизированы."; setTimeout(()=>{ $("setup").hidden=true; },900); }
+  catch(err){ $("ghMsg").style.color="var(--danger)"; $("ghMsg").textContent=err.message; }
+  $("ghGo").disabled=false; };
+$("ghOff").onclick=()=>{ GHDB.disconnect(); $("ghToken").value=""; $("ghOff").hidden=true; };
+$("ghExport").onclick=()=>{ const t=$("ghDump"); t.hidden=false; t.value=JSON.stringify(GHDB.exportData()); t.select(); };
+$("ghImport").addEventListener("change", e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader();
+  rd.onload=()=>{ try{ GHDB.importData(JSON.parse(rd.result)); $("ghMsg").style.color="var(--accent)"; $("ghMsg").textContent="Данные загружены."; }catch(err){ $("ghMsg").style.color="var(--danger)"; $("ghMsg").textContent="Файл не подошёл: это не данные трекера."; } };
+  rd.readAsText(f); });
+render();
+boot();
+})();
+</script>
+
+</body>
+</html>
