@@ -880,6 +880,13 @@ function render(){
   $("tabStats").setAttribute("aria-selected", String(tab==="stats"));
   $("tabFixed").setAttribute("aria-selected", String(tab==="fixed"));
   $("tabBar").setAttribute("aria-selected", String(tab==="bar"));
+  // personal mode: only personal tabs; bar mode: only bar analytics
+  if(calc==="bar"){ if(tab!=="bar"){ tabBeforeBar=tab; tab="bar"; } } else if(tab==="bar"){ tab=tabBeforeBar||"list"; }
+  ["tabList","tabStats","tabFixed"].forEach(id=>{ $(id).hidden = calc==="bar"; });
+  $("tabBar").hidden = calc!=="bar";
+  $("tabBar").textContent = "Аналитика бара";
+  $("tabBar").setAttribute("aria-selected", String(tab==="bar"));
+  $("toList").textContent = calc==="bar" ? "Аналитика бара ↓" : "Записи и аналитика ↓";
   renderEntry();
   if(tab==="bar"){ const a=document.activeElement; if(!(a && $("view").contains(a) && a.tagName!=="BUTTON")) renderBar(); return; }
   if(tab==="fixed"){ const a=document.activeElement; if(!(a && $("view").contains(a) && a.tagName!=="BUTTON")) renderFixed(); return; }
