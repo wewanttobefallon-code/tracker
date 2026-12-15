@@ -182,6 +182,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 .col2 div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
 .col2 div:first-child{border-top:0}
 .col2 .tot{font-weight:800;font-size:16px}
+.col2 .subrow{border-top:0;padding:2px 0 2px 14px;font-size:13px;color:var(--muted)}.col2 .subrow b{font-weight:600}
 .col2 b,.col2 .tot span:last-child{white-space:nowrap}
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--paper);font-size:12px;padding:6px 9px;border-radius:8px;z-index:50;max-width:220px}
 
@@ -833,7 +834,9 @@ function renderBar(){
       <select data-bf="type" aria-label="Тип">${opt("in",l.type)}доход</option>${opt("out",l.type)}расход</option></select></div><span class="fxgel">${esc(recTxt)}<span data-brun="${l.ix}"></span></span></div>`; });
   h+=`</div><button type="button" class="btn" id="barAddLine" style="margin-top:10px">+ Добавить строку</button></div>`;
   const rows=lines.filter(l=>l.type!=="in"&&tot(l)>0).map(l=>[l.name||"Без названия",tot(l)]).sort((a,b)=>b[1]-a[1]); const mx=rows.length?rows[0][1]:1;
-  if(rows.length) h+=`<div class="card"><h2>Куда уходят деньги бара</h2><div class="hb">`+rows.map(([n,v])=>`<div class="hrow"><span class="name">${esc(n)}</span><span class="val">${esc(money(v,0))}<small>${out?Math.round(v/out*100):0}%</small></span><div class="track"><div class="fill" style="width:${(v/mx*100).toFixed(1)}%;background:var(--accent)"></div></div></div>`).join("")+`</div>${inc?`<p class="note" style="margin:10px 0 0">Рентабельность: ${Math.round(profit/inc*100)}% от выручки.</p>`:""}</div>`;
+  const buBy={}; C.daily.filter(i=>isBarUtil(i.cat)).forEach(i=>{ const k=UTIL_NAME[i.sub]||"без статьи"; buBy[k]=(buBy[k]||0)+i.amount; });
+  const buCap=Object.entries(buBy).map(([k,v])=>k.toLowerCase()+" "+money(v,0)).join(" · ");
+  if(rows.length) h+=`<div class="card"><h2>Куда уходят деньги бара</h2><div class="hb">`+rows.map(([n,v])=>`<div class="hrow"><span class="name">${esc(n)}${isBarUtil(n)&&buCap?`<small class="note" style="display:block;font-weight:400">${esc(buCap)}</small>`:""}</span><span class="val">${esc(money(v,0))}<small>${out?Math.round(v/out*100):0}%</small></span><div class="track"><div class="fill" style="width:${(v/mx*100).toFixed(1)}%;background:var(--accent)"></div></div></div>`).join("")+`</div>${inc?`<p class="note" style="margin:10px 0 0">Рентабельность: ${Math.round(profit/inc*100)}% от выручки.</p>`:""}</div>`;
   { const ul=lines.find(l=>isBarUtil(l.name)); const recs=C.daily.filter(i=>isBarUtil(i.cat));
     if(ul && tot(ul)>0 || recs.length){ const by={}; UTIL_SUBS.forEach(([id])=>by[id]=0); let other=0; recs.forEach(i=>{ if(by[i.sub]!=null) by[i.sub]+=i.amount; else other+=i.amount; });
       const manual=ul?(+ul.amount||0):0; const sum=recs.reduce((t,i)=>t+i.amount,0)+manual;
@@ -971,16 +974,18 @@ function renderStats(all){
   { const fx=fixedMonth(viewY,viewM); const once = (byCat.util||0)+(byCat.phone||0)+(byCat.subs||0)+(byCat.moto||0); const varProj = isCur ? (total-once)/daysCounted*daysInMonth+once : total; const all=fx+varProj+utilList.reduce((s,i)=>s+i.amount,0);
     const isUtilFx = it => /интернет|internet|коммунал|уборк|мусор/i.test(it.name||"");
     const utilFx = fixed.items.filter(isUtilFx).reduce((s,it)=>s+fixedFor(it,viewY,viewM),0); const utilVar = utilList.reduce((s,i)=>s+i.amount,0);
+    const by={}; UTIL_SUBS.forEach(([id])=>by[id]=0); let other=0; utilList.forEach(i=>{ if(by[i.sub]!=null) by[i.sub]+=i.amount; else { const g=utilSubGuess(i.note); if(g) by[g]+=i.amount; else other+=i.amount; } });
+    const netFx=fixed.items.filter(it=>/интернет|internet/i.test(it.name||"")).reduce((t,it)=>t+fixedFor(it,viewY,viewM),0); const cleanFx=fixed.items.filter(it=>/уборк|мусор/i.test(it.name||"")).reduce((t,it)=>t+fixedFor(it,viewY,viewM),0); const otherFx=utilFx-netFx-cleanFx; by.net+=netFx; by.clean+=cleanFx;
+    const utilRows=[...UTIL_SUBS.map(([id,n])=>[n,by[id]]),["Без статьи",other],["Другое из постоянных",otherFx]].filter(x=>x[1]>0.004);
     const fxTop=fixed.items.filter(it=>!isUtilFx(it)).map(it=>[it.name||"Без названия",fixedFor(it,viewY,viewM)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
     h += `<div class="card"><h2>Реальная стоимость жизни${isCur?" · прогноз на месяц":""}</h2><div class="col2">
       <div><span>Повседневные траты${isCur?` <small class="note">(${esc(money(total,0))} уже, ${daysCounted} из ${daysInMonth} дн.)</small>`:""}</span><b>${esc(money(varProj,0))}</b></div>
-      ${utilFx+utilVar>0?`<div data-tip="${esc("Интернет и другие постоянные "+money(utilFx,0)+" + вода, газ, свет "+money(utilVar,0))}"><span>Коммуналка <small class="note">с интернетом</small></span><b>${esc(money(utilFx+utilVar,0))}</b></div>`:""}
+      ${utilFx+utilVar>0?`<div data-tip="${esc("Интернет и другие постоянные "+money(utilFx,0)+" + вода, газ, свет "+money(utilVar,0))}"><span>Коммуналка</span><b>${esc(money(utilFx+utilVar,0))}</b></div>${utilRows.map(([n,v])=>`<div class="subrow"><span>${esc(n)}</span><b>${esc(money(v,0))}</b></div>`).join("")}`:""}
       ${fxTop.map(([n,v])=>`<div><span>${esc(n)}</span><b>${esc(money(v,0))}</b></div>`).join("")}
       <div class="tot"><span>Итого в месяц</span><span>${esc(money(all,0))} · $${Math.round(all/(+fixed.rates.USD||1)).toLocaleString("ru-RU")}</span></div>
       <div><span>В день</span><b>${esc(money(all/daysInMonth,0))}</b></div></div>
       ${fixed.items.some(it=>!(+it.amount))?`<p class="note" style="margin:8px 0 0">Не у всех постоянных статей есть сумма. Впиши их во вкладке «Постоянные».</p>`:""}</div>`;
-    if(utilFx+utilVar>0){ const by={}; UTIL_SUBS.forEach(([id])=>by[id]=0); let other=0; utilList.forEach(i=>{ if(by[i.sub]!=null) by[i.sub]+=i.amount; else { const g=utilSubGuess(i.note); if(g) by[g]+=i.amount; else other+=i.amount; } });
-      const netFx=fixed.items.filter(it=>/интернет|internet/i.test(it.name||"")).reduce((t,it)=>t+fixedFor(it,viewY,viewM),0); const cleanFx=fixed.items.filter(it=>/уборк|мусор/i.test(it.name||"")).reduce((t,it)=>t+fixedFor(it,viewY,viewM),0); const otherFx=utilFx-netFx-cleanFx; by.net+=netFx; by.clean+=cleanFx;
+    if(utilFx+utilVar>0){
       h += `<div class="card"><h2>Коммуналка по статьям · ${esc(money(utilFx+utilVar,0))}</h2><div class="tops">`+UTIL_SUBS.map(([id,n])=>`<div><span>${n}${(id==="net"&&netFx)||(id==="clean"&&cleanFx)?' <small class="note">из постоянных</small>':""}</span><b>${by[id]?esc(money(by[id],2)):"—"}</b></div>`).join("")
         +(other?`<div><span>Без статьи</span><b>${esc(money(other,2))}</b></div>`:"")+(otherFx>0?`<div><span>Другое из постоянных</span><b>${esc(money(otherFx,2))}</b></div>`:"")
         +`</div><p class="note" style="margin:8px 0 0">Счёт записывай с категорией «Коммуналка» и выбирай статью под ней. Интернет и уборка/мусор идут из постоянных, отдельно их записывать не нужно.</p></div>`; }
