@@ -404,6 +404,10 @@ const CAT = Object.fromEntries(CATS.map(c=>[c.id,c]));
 const MOTO_SUBS = [["repair","Ремонт",/ремонт|сервис|почин|repair|service|работ/],["parts","Запчасти",/запчаст|детал|масл|шин|резин|колодк|цеп|фильтр|аккумул|parts/],["fuel","Бензин",/бенз|топлив|заправ|fuel/]];
 const motoSubGuess = s => { s=(s||"").toLowerCase(); for(const [id,,re] of MOTO_SUBS) if(re.test(s)) return id; return null; };
 const MOTO_NAME = Object.fromEntries(MOTO_SUBS.map(x=>[x[0],x[1]]));
+const UTIL_SUBS = [["water","Вода",/вод[аыу]|gwp|джи даблю/],["power","Электричество",/электр|свет|telasi|теласи|energo|энерго/],["clean","Уборка",/уборк|клининг|убор|clean/],["gas","Газ",/газ|gas/],["net","Интернет",/интернет|wi-?fi|вайфай|silknet|magti|магти|силкнет/]];
+const utilSubGuess = s => { s=(s||"").toLowerCase(); for(const [id,,re] of UTIL_SUBS) if(re.test(s)) return id; return null; };
+const UTIL_NAME = Object.fromEntries(UTIL_SUBS.map(x=>[x[0],x[1]]));
+const isBarUtil = c => c==="Коммуналка";
 let pickedSub = null;
 const CHIP_CATS = CATS.filter(c=>!c.sep).concat(CATS.filter(c=>c.sep));
 const isSep = i => !!(CAT[i.cat] && CAT[i.cat].sep);
@@ -574,7 +578,9 @@ function renderEntry(){
   else $("cats").innerHTML = `<div class="wrapchips">${CHIP_CATS.map(chip).join("")}</div>`;
   $("newCat").hidden = calc!=="bar";
   $("cmt").hidden = !(r.cat && catOf(r.cat).sep);
-  { const ms=$("motoSub"); ms.hidden = calc==="bar" || r.cat!=="moto"; if(r.cat==="moto"){ const sub = pickedSub || motoSubGuess($("note").value); ms.innerHTML = MOTO_SUBS.map(([id,n])=>`<button type="button" class="chip" data-sub="${id}" aria-pressed="${id===sub}">${n}</button>`).join(""); } }
+  { const ms=$("motoSub"); const bu = calc==="bar" && isBarUtil(r.cat); ms.hidden = !bu && (calc==="bar" || r.cat!=="moto"); ms.setAttribute("aria-label", bu?"Что по коммуналке":"Что по мотоциклу");
+    if(bu){ const sub = pickedSub || utilSubGuess($("note").value); ms.innerHTML = UTIL_SUBS.map(([id,n])=>`<button type="button" class="chip" data-sub="${id}" aria-pressed="${id===sub}">${n}</button>`).join(""); }
+    else if(r.cat==="moto"){ const sub = pickedSub || motoSubGuess($("note").value); ms.innerHTML = MOTO_SUBS.map(([id,n])=>`<button type="button" class="chip" data-sub="${id}" aria-pressed="${id===sub}">${n}</button>`).join(""); } }
   const b=$("saveBtn"); b.disabled=!r.amount;
   b.textContent = r.amount ? `${calc==="bar"?(catOf(r.cat).kind==="in"?"Доход бара":"В бар"):"Записать"} ${money(r.amount)} · ${r.note}` : (calc==="bar"?"Сумма для бара":"Введи сумму");
 }
@@ -598,7 +604,7 @@ $("sugs").addEventListener("click", e=>{
 const openMore=()=>{ $("more").hidden=false; }, closeMore=()=>{ $("more").hidden=true; };
 $("metaBtn").onclick=openMore; $("moreDone").onclick=closeMore;
 $("more").addEventListener("click", e=>{ if(e.target===$("more")) closeMore(); });
-$("cats").addEventListener("click", e=>{ const b=e.target.closest("[data-cat]"); if(!b) return; pickedCat=b.dataset.cat; renderEntry(); });
+$("cats").addEventListener("click", e=>{ const b=e.target.closest("[data-cat]"); if(!b) return; pickedCat=b.dataset.cat; pickedSub=null; renderEntry(); });
 $("wNow").onclick=()=>{ when="now"; $("wCustom").value=""; renderEntry(); };
 $("wYest").onclick=()=>{ when="yest"; $("wCustom").value=""; renderEntry(); };
 $("wCustom").addEventListener("change", ()=>{ when=$("wCustom").value?"custom":"now"; renderEntry(); });
@@ -621,8 +627,9 @@ async function save(){
 async function saveBar(r){
   const rec={amount:r.amount, note:r.note, cat:r.cat, ts:r.ts, createdAt:Date.now()};
   if(inUSD){ rec.orig={amount:rawVal(), cur:"USD", rate:usdRate()}; }
+  if(isBarUtil(r.cat)){ const s=pickedSub||utilSubGuess(r.note); if(s) rec.sub=s; }
   const keep={amtStr, note:$("note").value};
-  amtStr=""; $("note").value=""; pickedCat=null; when="now"; $("wCustom").value="";
+  amtStr=""; $("note").value=""; pickedCat=null; pickedSub=null; when="now"; $("wCustom").value="";
   const d=new Date(r.ts); if(d.getFullYear()!==viewY || d.getMonth()!==viewM){ viewY=d.getFullYear(); viewM=d.getMonth(); monthPicked=true; }
   renderEntry();
   try{ if(barCol){ await barCol.doc().set(rec); } else { barItems.push({id:"b"+Date.now(),...rec}); barSaveLocal(); render(); }
@@ -637,7 +644,7 @@ $("curBtn").addEventListener("pointerdown", e=>e.stopPropagation());
 $("curBtn").addEventListener("click", e=>{ e.stopPropagation(); inUSD=!inUSD; renderEntry(); });
 function setCalc(c, dir){
   if(c===calc) return;
-  calc=c; pickedCat=null; amtStr=""; $("note").value=""; $("cmt").value="";
+  calc=c; pickedCat=null; pickedSub=null; amtStr=""; $("note").value=""; $("cmt").value="";
   document.documentElement.classList.toggle("barmode", c==="bar");
   $("mMe").setAttribute("aria-pressed", String(c==="me")); $("mBar").setAttribute("aria-pressed", String(c==="bar"));
   $("note").placeholder = c==="bar" ? "Что купил для бара? Можно не писать" : "Что купил? Можно не писать";
@@ -749,7 +756,7 @@ const BAR_DEFAULT = [
   ["Доп. расходы (штраф)","var",/штраф/],
   ["Прочее","var",null],
   ["Аренда","fixed",/аренд/],
-  ["Коммуналка","fixed",/коммун|комун|свет|газ|вода|электр/],
+  ["Коммуналка","fixed",/коммун|комун|свет|газ|вод[аыу]|электр|уборк|клининг|интернет|wi-?fi|silknet|magti/],
   ["ЗП бар","fixed",/зп бар|бармен/],
   ["ЗП кухня","fixed",/зп кух|повар/],
   ["ЗП ещё","fixed",/зп|зарплат/],
@@ -824,8 +831,14 @@ function renderBar(){
   h+=`</div><button type="button" class="btn" id="barAddLine" style="margin-top:10px">+ Добавить строку</button></div>`;
   const rows=lines.filter(l=>l.type!=="in"&&tot(l)>0).map(l=>[l.name||"Без названия",tot(l)]).sort((a,b)=>b[1]-a[1]); const mx=rows.length?rows[0][1]:1;
   if(rows.length) h+=`<div class="card"><h2>Куда уходят деньги бара</h2><div class="hb">`+rows.map(([n,v])=>`<div class="hrow"><span class="name">${esc(n)}</span><span class="val">${esc(money(v,0))}<small>${out?Math.round(v/out*100):0}%</small></span><div class="track"><div class="fill" style="width:${(v/mx*100).toFixed(1)}%;background:var(--accent)"></div></div></div>`).join("")+`</div>${inc?`<p class="note" style="margin:10px 0 0">Рентабельность: ${Math.round(profit/inc*100)}% от выручки.</p>`:""}</div>`;
+  { const ul=lines.find(l=>isBarUtil(l.name)); const recs=C.daily.filter(i=>isBarUtil(i.cat));
+    if(ul && tot(ul)>0 || recs.length){ const by={}; UTIL_SUBS.forEach(([id])=>by[id]=0); let other=0; recs.forEach(i=>{ if(by[i.sub]!=null) by[i.sub]+=i.amount; else other+=i.amount; });
+      const manual=ul?(+ul.amount||0):0; const sum=recs.reduce((t,i)=>t+i.amount,0)+manual;
+      h+=`<div class="card"><h2>Коммуналка бара · ${esc(money(sum,0))}</h2><div class="tops">`+UTIL_SUBS.map(([id,n])=>`<div><span>${n}</span><b>${by[id]?esc(money(by[id],2)):"—"}</b></div>`).join("")
+        +(other?`<div><span>Без статьи</span><b>${esc(money(other,2))}</b></div>`:"")+(manual?`<div><span>Общей суммой в итогах месяца</span><b>${esc(money(manual,2))}</b></div>`:"")
+        +`</div><p class="note" style="margin:8px 0 0">Каждый счёт записывай в калькуляторе бара: категория «Коммуналка», под ней выбери воду, электричество, уборку, газ или интернет.${manual?" Если записываешь счета по отдельности, общую сумму в итогах месяца можно убрать, чтобы не считать дважды.":""}</p></div>`; } }
   const all=[...C.daily.map(i=>({...i,src:"bar"})),...C.pers.map(i=>({...i,src:"me"}))].sort((a,b)=>b.ts-a.ts);
-  if(all.length) h+=`<div class="card"><h2>Записи бара за ${esc(MONTHS[m])}</h2><div class="tops">`+all.map(i=>{ const d=new Date(i.ts); return `<div><span>${d.getDate()} ${MONTHS_G[d.getMonth()]} · ${esc(i.note)} <small>${esc(i.src==="me"?CAT[i.cat].name:i.cat)}${i.comment?" · "+esc(i.comment):""}</small></span><span style="display:flex;gap:8px;align-items:center"><b>${esc(money(i.amount,2))}</b>${i.src==="bar"?`<button type="button" class="fxdel" data-bidel="${esc(i.id)}" aria-label="Удалить">×</button>`:""}</span></div>`; }).join("")+`</div></div>`;
+  if(all.length) h+=`<div class="card"><h2>Записи бара за ${esc(MONTHS[m])}</h2><div class="tops">`+all.map(i=>{ const d=new Date(i.ts); return `<div><span>${d.getDate()} ${MONTHS_G[d.getMonth()]} · ${esc(i.note)} <small>${esc(i.src==="me"?CAT[i.cat].name:i.cat+(isBarUtil(i.cat)&&UTIL_NAME[i.sub]?" · "+UTIL_NAME[i.sub]:""))}${i.comment?" · "+esc(i.comment):""}</small></span><span style="display:flex;gap:8px;align-items:center"><b>${esc(money(i.amount,2))}</b>${i.src==="bar"?`<button type="button" class="fxdel" data-bidel="${esc(i.id)}" aria-label="Удалить">×</button>`:""}</span></div>`; }).join("")+`</div></div>`;
   const ms=[]; for(let k=5;k>=0;k--){ let yy=y, mm=m-k; while(mm<0){mm+=12;yy--;} const c=barCalc(yy,mm); ms.push({yy,mm,p:c.profit,has:!!barMonths[mKey(yy,mm)]||c.out>0,r:barRate(barMonths[mKey(yy,mm)])}); }
   if(ms.filter(x=>x.has).length>1) h+=`<div class="card"><h2>Прибыль по месяцам</h2><div class="tops">`+ms.filter(x=>x.has).map(x=>`<div><span>${cap(MONTHS[x.mm])}</span><b style="color:${x.p>=0?"var(--c-grocery)":"var(--danger)"}">${x.p>=0?"+":"−"}${esc(money(Math.abs(x.p),0))} · $${Math.round(Math.abs(x.p)/x.r).toLocaleString("ru-RU")}</b></div>`).join("")+`</div></div>`;
   h+=`</div>`;
