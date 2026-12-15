@@ -165,6 +165,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 .tops div:first-child{border-top:0}
 .tops span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tops small{color:var(--muted)}
+.fixlist span:first-child{white-space:normal}.fixlist div>:last-child{flex:none;white-space:nowrap;text-align:right}
 .fx{display:flex;flex-direction:column}
 .fxrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
 .fxrow:first-child{border-top:0}
@@ -284,7 +285,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 /* ---------- GitHub-backed store: same API shape the page already uses (collection/doc/set/update/delete/onSnapshot).
    All data lives in one JSON file in a private repo. Every doc carries _u (last change time); deletes leave tombstones,
    so two phones writing at once merge instead of overwriting each other. ---------- */
-const APP_VER = "15.12 11:07";
+const APP_VER = "15.12 11:28";
 (function(){ const b=()=>document.getElementById("upd");
   const reload=()=>{ location.replace(location.pathname+"?v="+Date.now()); };
   const set=(fresh)=>{ const el=b(); if(!el) return; el.textContent = fresh ? "Обновить ↻" : "↻ "+APP_VER; el.style.color = fresh ? "var(--accent)" : ""; el.style.fontWeight = fresh ? "800" : ""; };
@@ -453,7 +454,7 @@ const LS = "traty-v1";
 function lsLoad(){ try{ return JSON.parse(localStorage.getItem(LS)||"[]"); }catch(e){ return []; } }
 function lsSave(){ try{ localStorage.setItem(LS, JSON.stringify(items)); }catch(e){} }
 function setItems(arr){ items = arr.filter(x=>typeof x.amount==="number" && typeof x.ts==="number").sort((a,b)=>b.ts-a.ts); render(); }
-function useLocal(msg){ mode="local"; fixedRef=null; barCol=null; barMCol=null; barLoadLocal(); loadFixedLocal(); $("sync").textContent = msg; setItems(lsLoad()); }
+function useLocal(msg){ mode="local"; fixedRef=null; barCol=null; barMCol=null; barFixRef=null; barLoadLocal(); loadFixedLocal(); $("sync").textContent = msg; setItems(lsLoad()); }
 
 async function boot(){
   const db = GHDB.db;
@@ -461,7 +462,9 @@ async function boot(){
   fixedRef = db.doc("settings/fixed");
   barCol = db.collection("bar"); barMCol = db.collection("barMonths");
   barCatsRef = db.doc("settings/barcats");
-  barCatsRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); if(d&&Array.isArray(d.cats)&&d.cats.length){ barCats=JSON.parse(JSON.stringify(d.cats)); renderEntry(); } } }, ()=>{});
+  barFixRef = db.doc("settings/barfixed");
+  barFixRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); if(d&&Array.isArray(d.items)){ barFix=JSON.parse(JSON.stringify(d)); ensureFixCats(); if(tab==="bar") render(); } } else if(GHDB.configured()) { /* first run: seed schedule */ } }, ()=>{});
+  barCatsRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); if(d&&Array.isArray(d.cats)&&d.cats.length){ barCats=JSON.parse(JSON.stringify(d.cats)); ensureFixCats(); renderEntry(); } } }, ()=>{});
   barCol.onSnapshot(s=>{ barItems=s.docs.map(d=>Object.assign({id:d.id},d.data())); render(); }, ()=>{});
   barMCol.onSnapshot(s=>{ const o={}; s.docs.forEach(d=>{ o[d.id]=JSON.parse(JSON.stringify(d.data())); }); barMonths=o; if(tab==="bar") render(); }, ()=>{});
   fixedRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); if(d&&Array.isArray(d.items)){ fixed=JSON.parse(JSON.stringify(d)); if(!fixed.rates) fixed.rates={...FIXED_DEFAULT.rates}; render(); } } }, ()=>{});
@@ -586,7 +589,7 @@ function renderEntry(){
   $("sugs").innerHTML = r.preds.slice(0,4).map((p,ix)=>`<button type="button" class="chip sug${(ix===0&&r.guessed)?" best":""}" data-ix="${ix}"><span class="dot" style="background:${catColor(p.cat)}"></span>${esc(p.note)}${r.amount?"":` <b>${esc(fmtAmt(p.amount))}</b>`}</button>`).join("");
   $("sugs")._preds = r.preds;
   const chip=c=>`<button type="button" class="chip" data-cat="${esc(c.id)}" aria-pressed="${c.id===r.cat}"><span class="dot" style="background:${catColor(c.id)}"></span>${esc(c.name)}</button>`;
-  if(calc==="bar"){ const grp=(k,lab)=>{ const cs=barCats.filter(c=>c.kind===k); return cs.length?`<h4>${lab}</h4><div class="wrapchips">${cs.map(chip).join("")}</div>`:""; };
+  if(calc==="bar"){ const grp=(k,lab)=>{ const hide=FIX_GROUPS(); const cs=barCats.filter(c=>c.kind===k && !hide.has(c.name)); return cs.length?`<h4>${lab}</h4><div class="wrapchips">${cs.map(chip).join("")}</div>`:""; };
     $("cats").innerHTML = grp("in","Доход")+grp("var","Переменные")+grp("fixed","Постоянные"); }
   else $("cats").innerHTML = `<div class="wrapchips">${CHIP_CATS.map(chip).join("")}</div>`;
   $("newCat").hidden = calc!=="bar";
@@ -787,6 +790,7 @@ const BAR_RE = Object.fromEntries(BAR_DEFAULT.map(([n,,re])=>[n,re]));
 const BCAT = () => Object.fromEntries(barCats.map(c=>[c.id,c]));
 const barGuess = s => { s=(s||"").toLowerCase(); if(!s) return "Прочее";
   for(const c of barCats){ if(c.name.length>2 && s.includes(c.name.toLowerCase())) return c.id; }
+  for(const [n,re] of Object.entries(FIX_RE)){ if(re.test(s) && barCats.some(c=>c.id===n)) return n; }
   for(const c of barCats){ const re=BAR_RE[c.id]; if(re && re.test(s)) return c.id; } return "Прочее"; };
 function catOf(id){ if(calc==="bar"){ const c=BCAT()[id]; return c||{id,name:id||"Прочее",kind:"var"}; } return CAT[id]; }
 function catColor(id){ if(calc==="bar"){ const k=(BCAT()[id]||{}).kind; return k==="in"?"var(--c-grocery)":k==="fixed"?"var(--muted)":"var(--accent)"; } return `var(--c-${id})`; }
@@ -796,7 +800,7 @@ const BAR_TEMPLATE = [{name:"Выручка",type:"in",amount:0},{name:"Заку
 let barItems = [], barMonths = {}, barCol = null, barMCol = null, barCat = null, barSaveT = null, barSaving = Promise.resolve();
 const mKey = (y,m) => `${y}-${pad(m+1)}`;
 const barRate = mon => +(mon&&mon.usdRate) || +fixed.rates.USD || 1;
-function barLoadLocal(){ try{ barItems=JSON.parse(localStorage.getItem("traty-bar")||"[]"); barMonths=JSON.parse(localStorage.getItem("traty-barm")||"{}"); const bc=JSON.parse(localStorage.getItem("traty-barcats")||"null"); if(bc&&bc.cats) barCats=bc.cats; }catch(e){} }
+function barLoadLocal(){ try{ barItems=JSON.parse(localStorage.getItem("traty-bar")||"[]"); barMonths=JSON.parse(localStorage.getItem("traty-barm")||"{}"); const bc=JSON.parse(localStorage.getItem("traty-barcats")||"null"); if(bc&&bc.cats) barCats=bc.cats; }catch(e){} try{ ensureFixCats(); }catch(e){} }
 function barSaveLocal(){ try{ localStorage.setItem("traty-bar",JSON.stringify(barItems)); localStorage.setItem("traty-barm",JSON.stringify(barMonths)); }catch(e){} }
 function barMonth(y,m){
   const k=mKey(y,m); if(barMonths[k]) return barMonths[k];
@@ -815,15 +819,124 @@ const barInMonth = (y,m) => barItems.filter(i=>{ const d=new Date(i.ts); return 
 const smaPersonal = (y,m) => inMonth(y,m).filter(i=>i.cat==="smafix"||i.cat==="smaup");
 function barCalc(y,m){
   const mon=barMonth(y,m), daily=barInMonth(y,m), pers=smaPersonal(y,m), bc=BCAT();
-  const recBy={}; daily.forEach(i=>{ recBy[i.cat]=(recBy[i.cat]||0)+i.amount; });
+  const act=fixActive(y,m), fx=fixByName(); const auto={}; if(act) barFix.items.forEach(it=>{ auto[it.group]=(auto[it.group]||0)+fixDue(it,y,m); });
+  const recBy={}; daily.forEach(i=>{ if(act && fx[i.cat]) return; recBy[i.cat]=(recBy[i.cat]||0)+i.amount; });
   pers.forEach(i=>{ const k=i.cat==="smafix"?"Ремонт в баре":"Апгрейд бара"; recBy[k]=(recBy[k]||0)+i.amount; });
-  const lines=mon.lines.map((l,ix)=>({...l, ix, rec:recBy[l.name]||0}));
+  const lines=mon.lines.map((l,ix)=>({...l, ix, rec:recBy[l.name]||0, auto:auto[l.name]||0}));
   const named=new Set(mon.lines.map(l=>l.name));
-  Object.keys(recBy).filter(k=>!named.has(k)).forEach(k=>lines.push({name:k, type:(bc[k]&&bc[k].kind==="in")?"in":"out", amount:0, rec:recBy[k], extra:true}));
-  const tot=l=>(+l.amount||0)+l.rec;
+  Object.keys(recBy).filter(k=>!named.has(k)).forEach(k=>lines.push({name:k, type:(bc[k]&&bc[k].kind==="in")?"in":"out", amount:0, rec:recBy[k], auto:auto[k]||0, extra:true}));
+  Object.keys(auto).filter(k=>!named.has(k)&&!recBy[k]&&auto[k]>0).forEach(k=>lines.push({name:k,type:"out",amount:0,rec:0,auto:auto[k],extra:true}));
+  const tot=l=>((+l.amount||0) || (l.auto||0))+l.rec;
   const inc=lines.filter(l=>l.type==="in").reduce((s,l)=>s+tot(l),0), out=lines.filter(l=>l.type!=="in").reduce((s,l)=>s+tot(l),0);
   return {mon,daily,pers,lines,inc,out,profit:inc-out,tot};
 }
+// ---- Bar fixed costs: schedule, accrual, payments, debt ----
+const BARFIX_DEFAULT = {start:"2026-12",
+  items:[
+    {id:"rent",name:"Аренда",group:"Аренда",kind:"month",amount:600,cur:"USD"},
+    {id:"bartender",name:"Бармен",group:"ЗП бар",kind:"day",amount:100},
+    {id:"manager",name:"Бар-менеджер",group:"ЗП бар",kind:"month",amount:1400,parts:[[1,500],[20,900]]},
+    {id:"cook",name:"Повар",group:"ЗП кухня",kind:"shift",amount:80},
+    {id:"lesha",name:"Лёша",group:"ЗП кухня",kind:"shift",amount:120},
+    {id:"lesha_bonus",name:"Премия Лёше",group:"ЗП кухня",kind:"monthvar",amount:500},
+    {id:"accountant",name:"Бухгалтер",group:"ЗП ещё",kind:"month",amount:300},
+    {id:"buyer",name:"Закупщик",group:"ЗП ещё",kind:"month",amount:300},
+    {id:"buyer_fuel",name:"Бензин закупщика",group:"ЗП ещё",kind:"week",amount:45},
+    {id:"cleaner",name:"Уборщица",group:"ЗП ещё",kind:"week",amount:180},
+    {id:"orkin",name:"ORKIN",group:"ORKIN",kind:"month",amount:214}],
+  shiftDef:{0:"cook",1:"cook",2:"cook",3:"cook",4:"lesha",5:"lesha",6:"lesha"},
+  shift:{}, dayAmt:{"2026-12-31":{bartender:200}}, monthAmt:{}};
+const FIX_RE = {"Премия Лёше":/преми.*л[её]ш|л[её]ш.*преми/,"Бар-менеджер":/менеджер/,"Бармен":/бармен/,"Лёша":/л[её]ш/,"Повар":/повар/,"Бухгалтер":/бухгалт/,"Бензин закупщика":/бенз/,"Закупщик":/закупщ/,"Уборщица":/уборщиц/,"ORKIN":/orkin|оркин|дезинс/,"Аренда":/аренд/};
+let barFix = JSON.parse(JSON.stringify(BARFIX_DEFAULT)), barFixRef = null, barFixT = null;
+const FIX_GROUPS = () => new Set(barFix.items.map(i=>i.group).filter(g=>!barFix.items.some(i=>i.name===g)));
+const fixByName = () => Object.fromEntries(barFix.items.map(i=>[i.name,i]));
+function ensureFixCats(){ barFix.items.forEach(it=>{ if(!barCats.some(c=>c.name===it.name)) barCats.push({id:it.name,name:it.name,kind:"fixed"}); }); }
+function saveBarFix(){ clearTimeout(barFixT); barFixT=setTimeout(()=>{ const snap=JSON.parse(JSON.stringify(barFix));
+  if(barFixRef) barFixRef.set(snap).catch(()=>flash("Не получилось сохранить постоянные бара.")); else { try{ localStorage.setItem("traty-barfix",JSON.stringify(snap)); }catch(e){} } }, 400); }
+try{ const l=JSON.parse(localStorage.getItem("traty-barfix")||"null"); if(l&&l.items) barFix=l; }catch(e){}
+const dKey = (y,m,d) => `${y}-${pad(m+1)}-${pad(d)}`;
+const dimOf = (y,m) => new Date(y,m+1,0).getDate();
+const fixActive = (y,m) => mKey(y,m) >= (barFix.start||"2026-12");
+function whoOn(y,m,d){ return (barFix.shift||{})[dKey(y,m,d)] || (barFix.shiftDef||{})[new Date(y,m,d).getDay()]; }
+function fixDay(it,y,m,d){ const k=dKey(y,m,d), over=((barFix.dayAmt||{})[k]||{})[it.id];
+  if(it.kind==="day") return over ?? it.amount;
+  if(it.kind==="shift") return whoOn(y,m,d)===it.id ? (over ?? it.amount) : 0;
+  if(it.kind==="week") return it.amount/7;
+  const rate = it.cur==="USD" ? barRate(barMonths[mKey(y,m)]) : 1;
+  if(it.kind==="monthvar") return d===dimOf(y,m) ? (((barFix.monthAmt||{})[mKey(y,m)]||{})[it.id] ?? it.amount) : 0;
+  if(it.parts) return it.parts.filter(p=>p[0]===d).reduce((s,p)=>s+p[1],0)*rate;
+  return d===1 ? it.amount*rate : 0; }
+function fixDue(it,y,m,upTo){ if(!fixActive(y,m)) return 0; let s=0; const n=Math.min(upTo??dimOf(y,m), dimOf(y,m)); for(let d=1; d<=n; d++) s+=fixDay(it,y,m,d); return Math.round(s*100)/100; }
+function fixDueSoFar(it,y,m){ const t=new Date(), ty=t.getFullYear(), tm=t.getMonth();
+  if(y<ty || (y===ty&&m<tm)) return fixDue(it,y,m); if(y===ty&&m===tm) return fixDue(it,y,m,t.getDate()); return 0; }
+const fixPaid = (it,y,m) => barInMonth(y,m).filter(i=>i.cat===it.name).reduce((s,i)=>s+i.amount,0);
+function fixDebt(it){ const [sy,sm]=(barFix.start||"2026-12").split("-").map(Number); const t=new Date(); let y=sy, m=sm-1, debt=0;
+  while(y<t.getFullYear() || (y===t.getFullYear() && m<=t.getMonth())){ debt += fixDueSoFar(it,y,m) - fixPaid(it,y,m); m++; if(m>11){ m=0; y++; } }
+  return Math.round(debt*100)/100; }
+function fixDesc(it,y,m){ const r=String(barRate(barMonths[mKey(y,m)])).replace(".",",");
+  if(it.kind==="day"){ const ov=Object.keys(barFix.dayAmt||{}).filter(k=>k.startsWith(mKey(y,m))&&barFix.dayAmt[k][it.id]!=null).length; return `${it.amount} ₾ в день${ov?` · особых дней: ${ov}`:""}`; }
+  if(it.kind==="shift"){ let n=0; for(let d=1; d<=dimOf(y,m); d++) if(whoOn(y,m,d)===it.id) n++; return `${it.amount} ₾ за смену · ${n} смен`; }
+  if(it.kind==="week") return `${it.amount} ₾ в неделю`;
+  if(it.kind==="monthvar") return `за ${MONTHS[m]}, можно поменять ниже`;
+  if(it.parts) return it.parts.map(([d,a])=>`${a} ₾ ${d===1?"в начале":"после "+d+"-го"}`).join(" + ");
+  return it.cur==="USD" ? `${it.amount} $ по курсу ${r}` : `${it.amount} ₾ в месяц`; }
+let fixSelDay = null, fixOpen = false;
+function renderBarFixCard(y,m){
+  const rows=barFix.items.map(it=>({it, due:fixDue(it,y,m), paid:fixPaid(it,y,m), debt:fixDebt(it)}));
+  const due=rows.reduce((s,r)=>s+r.due,0), paid=rows.reduce((s,r)=>s+r.paid,0), debt=rows.reduce((s,r)=>s+Math.max(0,r.debt),0);
+  let h=`<div class="card"><h2>Постоянные бара · ${esc(MONTHS[m])}</h2>
+  <div class="kpis" style="margin-bottom:10px"><div class="kpi"><div class="l">Начислено</div><div class="v">${esc(money(due,0))}</div></div><div class="kpi"><div class="l">Оплачено</div><div class="v">${esc(money(paid,0))}</div></div><div class="kpi"><div class="l">Долг сейчас</div><div class="v" style="color:${debt>0.5?"var(--accent)":"var(--c-grocery)"}">${esc(money(debt,0))}</div></div></div>
+  <div class="tops fixlist">`;
+  rows.forEach(({it,due,paid,debt})=>{
+    const st = debt>0.5 ? `<button type="button" class="chip" data-fixpay="${esc(it.id)}" style="border-color:var(--accent);color:var(--accent);font-weight:700">Оплатить ${esc(money(debt,0))}</button>`
+      : (paid+0.5<due && debt>-0.5) ? `<span class="note">${paid>0?"пока всё оплачено":"ещё рано"}</span>`
+      : (paid>0||due>0) ? `<span class="note" style="color:var(--c-grocery);font-weight:700">✓ оплачено${debt<-0.5?` · аванс ${esc(money(-debt,0))}`:""}</span>` : `<span class="note">—</span>`;
+    h+=`<div style="align-items:center"><span>${esc(it.name)}<small class="note" style="display:block">${esc(fixDesc(it,y,m))} · за месяц ${esc(money(due,0))}${paid?` · оплачено ${esc(money(paid,0))}`:""}</small></span>${st}</div>`; });
+  h+=`</div><p class="note" style="margin:8px 0 0">Долг копится с декабря: начислено по сегодняшний день минус оплаты. «Оплатить» записывает трату бара на сумму долга. Можно и просто записать трату в калькуляторе с этой категорией, например «оркин 214», и она закроет долг.</p>
+  <details id="fixDet" style="margin-top:10px"${fixOpen?" open":""}><summary style="cursor:pointer;font-weight:700">Ставки и смены</summary><div class="fx" style="margin-top:8px">`;
+  barFix.items.forEach(it=>{ const v = it.kind==="monthvar" ? (((barFix.monthAmt||{})[mKey(y,m)]||{})[it.id] ?? it.amount) : it.amount;
+    const unit = it.kind==="day"?"₾ в день":it.kind==="shift"?"₾ за смену":it.kind==="week"?"₾ в неделю":it.kind==="monthvar"?`₾ за ${MONTHS[m]}`:it.cur==="USD"?"$ в месяц":"₾ в месяц";
+    h+=`<div class="fxrow"><span class="fxname">${esc(it.name)}</span><span></span><div class="fxline"><input class="fxamt" data-fixamt="${esc(it.id)}" inputmode="decimal" value="${esc(String(v).replace(".",","))}" aria-label="${esc(it.name)}"><span class="note">${unit}</span></div></div>`; });
+  h+=`</div>`;
+  const first=new Date(y,m,1).getDay(), off=(first+6)%7, n=dimOf(y,m);
+  const grid=(cell)=>`<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px">${["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(w=>`<span class="note" style="text-align:center">${w}</span>`).join("")}${"<span></span>".repeat(off)}${Array.from({length:n},(_,i)=>cell(i+1)).join("")}</div>`;
+  const nm=id=>(barFix.items.find(i=>i.id===id)||{}).name||"";
+  h+=`<h4 style="margin:14px 0 0">Кухня: кто работает</h4><p class="note" style="margin:2px 0 0">Нажми на день, чтобы поменять ${esc(nm("cook"))} ↔ ${esc(nm("lesha"))}.</p>`+
+    grid(d=>{ const w=whoOn(y,m,d), sw=!!(barFix.shift||{})[dKey(y,m,d)]; return `<button type="button" data-fixshift="${d}" style="border:1px solid ${sw?"var(--accent)":"var(--line)"};border-radius:8px;background:${w==="lesha"?"var(--soft)":"var(--paper)"};color:var(--ink);padding:4px 0;font:inherit;font-size:12px;line-height:1.2">${d}<br><b>${w==="lesha"?"Л":"П"}</b></button>`; });
+  h+=`<h4 style="margin:14px 0 0">Бармен: ставка по дням</h4><p class="note" style="margin:2px 0 0">Нажми на день, чтобы поставить другую ставку, например 200 на Новый год.</p>`+
+    grid(d=>{ const v=fixDay(barFix.items.find(i=>i.id==="bartender")||{kind:"day",amount:0,id:"x"},y,m,d), ov=((barFix.dayAmt||{})[dKey(y,m,d)]||{}).bartender!=null; return `<button type="button" data-fixday="${d}" style="border:1px solid ${fixSelDay===d?"var(--accent)":ov?"var(--accent)":"var(--line)"};border-radius:8px;background:${ov?"var(--soft)":"var(--paper)"};color:var(--ink);padding:4px 0;font:inherit;font-size:12px;line-height:1.2">${d}<br><b>${Math.round(v)}</b></button>`; });
+  if(fixSelDay && fixSelDay<=n){ const k=dKey(y,m,fixSelDay), cur=((barFix.dayAmt||{})[k]||{}).bartender;
+    h+=`<div class="fxrates" style="margin-top:8px"><label>${fixSelDay} ${MONTHS_G[m]}: бармен получает <input id="fixDayIn" inputmode="decimal" value="${cur!=null?esc(String(cur).replace(".",",")):""}" placeholder="${esc(String((barFix.items.find(i=>i.id==="bartender")||{}).amount||""))}"> ₾</label></div><p class="note" style="margin:4px 0 0">Пустое поле значит обычная ставка.</p>`; }
+  h+=`</details></div>`;
+  return h;
+}
+$("view").addEventListener("click", async e=>{
+  if(tab!=="bar") return;
+  const sh=e.target.closest("[data-fixshift]");
+  if(sh){ const d=+sh.dataset.fixshift, k=dKey(viewY,viewM,d), def=(barFix.shiftDef||{})[new Date(viewY,viewM,d).getDay()], cur=whoOn(viewY,viewM,d), nx=cur==="lesha"?"cook":"lesha";
+    barFix.shift=barFix.shift||{}; if(nx===def) delete barFix.shift[k]; else barFix.shift[k]=nx; saveBarFix(); renderBar(); return; }
+  const dy=e.target.closest("[data-fixday]");
+  if(dy){ const d=+dy.dataset.fixday; fixSelDay = fixSelDay===d ? null : d; renderBar(); const i=$("fixDayIn"); if(i) i.focus(); return; }
+  const pb=e.target.closest("[data-fixpay]");
+  if(pb){ const it=barFix.items.find(i=>i.id===pb.dataset.fixpay); if(!it) return; const debt=fixDebt(it); if(debt<=0) return;
+    if(!pb.classList.contains("armed")){ pb.classList.add("armed"); pb.textContent=`Точно? ${money(debt,0)}`; return; }
+    const t=new Date(); const ts = (t.getFullYear()===viewY&&t.getMonth()===viewM) ? Date.now() : new Date(viewY,viewM,Math.min(dimOf(viewY,viewM),28),12).getTime();
+    const rec={amount:Math.round(debt*100)/100, note:`Оплата: ${it.name}`, cat:it.name, ts, createdAt:Date.now()};
+    try{ if(barCol) await barCol.doc().set(rec); else { barItems.push({id:"b"+Date.now(),...rec}); barSaveLocal(); render(); } flash(`Оплачено: ${it.name} ${money(rec.amount,0)}`); }
+    catch(err){ flash("Не получилось сохранить оплату."); } return; }
+});
+$("view").addEventListener("toggle", e=>{ if(e.target.id==="fixDet") fixOpen=e.target.open; }, true);
+$("view").addEventListener("change", e=>{
+  if(tab!=="bar") return; const el=e.target;
+  if(el.dataset.fixamt){ const it=barFix.items.find(i=>i.id===el.dataset.fixamt); const v=parseFloat(el.value.replace(",",".")); if(!it||!(v>=0)) return;
+    if(it.kind==="monthvar"){ barFix.monthAmt=barFix.monthAmt||{}; const mk=mKey(viewY,viewM); barFix.monthAmt[mk]=barFix.monthAmt[mk]||{}; barFix.monthAmt[mk][it.id]=v; } else it.amount=v;
+    saveBarFix(); renderBar(); return; }
+  if(el.id==="fixDayIn" && fixSelDay){ const k=dKey(viewY,viewM,fixSelDay); const v=parseFloat(el.value.replace(",",".")); barFix.dayAmt=barFix.dayAmt||{};
+    if(isNaN(v)){ if(barFix.dayAmt[k]){ delete barFix.dayAmt[k].bartender; if(!Object.keys(barFix.dayAmt[k]).length) delete barFix.dayAmt[k]; } }
+    else { barFix.dayAmt[k]=barFix.dayAmt[k]||{}; barFix.dayAmt[k].bartender=v; }
+    fixSelDay=null; saveBarFix(); renderBar(); }
+});
+ensureFixCats();
 function renderBar(){
   const y=viewY, m=viewM, C=barCalc(y,m), {mon,lines,inc,out,profit,tot}=C;
   const opt=(v,c)=>`<option value="${v}"${v===c?" selected":""}>`;
@@ -833,14 +946,15 @@ function renderBar(){
     <div class="kpi"><div class="l">Расходы</div><div class="v" id="bOut">${esc(money(out,0))}</div></div>
     <div class="kpi"><div class="l">${profit>=0?"Прибыль":"Убыток"}</div><div class="v" id="bProf" style="color:${profit>=0?"var(--c-grocery)":"var(--danger)"}">${esc(money(Math.abs(profit),0))}</div><div class="l" id="bUsd" style="margin-top:2px">${profit<0?"−":""}$${Math.round(Math.abs(profit)/barRate(mon)).toLocaleString("ru-RU")}</div></div></div>
   <p class="note" style="margin:0">Траты бара записываются в калькуляторе сверху: переключи на «Бар SMA» или смахни его в сторону.</p>
+  ${renderBarFixCard(y,m)}
   <div class="card"><h2>Итоги месяца</h2><p class="note" style="margin:-4px 0 8px">Сюда вписываешь главные цифры по итогу месяца. Траты из калькулятора сами добавляются к строке своей категории.</p>
   <div class="fxrates" style="margin-bottom:8px"><label>Курс $ на день ввода: 1 $ =<input id="barRateIn" inputmode="decimal" value="${esc(String(barRate(mon)).replace(".",","))}"> ₾</label></div><div class="fx">`;
-  lines.forEach(l=>{ const recTxt = l.rec ? `+ ${money(l.rec,2)} из записей · ` : "";
-    if(l.extra){ h+=`<div class="fxrow"><span class="fxname">${esc(l.name)}</span><span></span><span class="fxgel">${esc(money(l.rec,2))} из записей · <span data-brun-x="${esc(l.name)}"></span></span></div>`; return; }
+  lines.forEach(l=>{ const recTxt = (l.auto&&!(+l.amount)?`${money(l.auto,0)} по графику · `:"") + (l.rec ? `+ ${money(l.rec,2)} из записей · ` : "");
+    if(l.extra){ h+=`<div class="fxrow"><span class="fxname">${esc(l.name)}</span><span></span><span class="fxgel">${esc(recTxt)}<span data-brun-x="${esc(l.name)}"></span></span></div>`; return; }
     h+=`<div class="fxrow" data-bix="${l.ix}">
       <input class="fxname" data-bf="name" value="${esc(l.name)}" aria-label="Название">
       <button type="button" class="fxdel" data-bdel="${l.ix}" aria-label="Удалить">×</button>
-      <div class="fxline"><input class="fxamt" data-bf="amount" inputmode="decimal" value="${l.amount?esc(String(l.amount).replace(".",",")):""}" placeholder="сумма" aria-label="Сумма">
+      <div class="fxline"><input class="fxamt" data-bf="amount" inputmode="decimal" value="${l.amount?esc(String(l.amount).replace(".",",")):""}" placeholder="${l.auto?"авто "+Math.round(l.auto):"сумма"}" aria-label="Сумма">
       <select data-bf="type" aria-label="Тип">${opt("in",l.type)}доход</option>${opt("out",l.type)}расход</option></select></div><span class="fxgel">${esc(recTxt)}<span data-brun="${l.ix}"></span></span></div>`; });
   h+=`</div><button type="button" class="btn" id="barAddLine" style="margin-top:10px">+ Добавить строку</button></div>`;
   const rows=lines.filter(l=>l.type!=="in"&&tot(l)>0).map(l=>[l.name||"Без названия",tot(l)]).sort((a,b)=>b[1]-a[1]); const mx=rows.length?rows[0][1]:1;
