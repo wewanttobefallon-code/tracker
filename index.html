@@ -404,10 +404,12 @@ const CAT = Object.fromEntries(CATS.map(c=>[c.id,c]));
 const MOTO_SUBS = [["repair","Ремонт",/ремонт|сервис|почин|repair|service|работ/],["parts","Запчасти",/запчаст|детал|масл|шин|резин|колодк|цеп|фильтр|аккумул|parts/],["fuel","Бензин",/бенз|топлив|заправ|fuel/]];
 const motoSubGuess = s => { s=(s||"").toLowerCase(); for(const [id,,re] of MOTO_SUBS) if(re.test(s)) return id; return null; };
 const MOTO_NAME = Object.fromEntries(MOTO_SUBS.map(x=>[x[0],x[1]]));
-const UTIL_SUBS = [["water","Вода",/вод[аыу]|gwp|джи даблю/],["power","Электричество",/электр|свет|telasi|теласи|energo|энерго/],["clean","Уборка",/уборк|клининг|убор|clean/],["gas","Газ",/газ|gas/],["net","Интернет",/интернет|wi-?fi|вайфай|silknet|magti|магти|силкнет/]];
+const UTIL_SUBS = [["water","Вода",/вод[аыу]|gwp|джи даблю/],["power","Электричество",/электр|свет|telasi|теласи|energo|энерго/],["clean","Уборка/мусор",/уборк|клининг|убор|мусор|вывоз|clean/],["gas","Газ",/газ|gas/],["net","Интернет",/интернет|wi-?fi|вайфай|silknet|magti|магти|силкнет/]];
 const utilSubGuess = s => { s=(s||"").toLowerCase(); for(const [id,,re] of UTIL_SUBS) if(re.test(s)) return id; return null; };
 const UTIL_NAME = Object.fromEntries(UTIL_SUBS.map(x=>[x[0],x[1]]));
 const isBarUtil = c => c==="Коммуналка";
+const subsFor = c => c==="moto" ? MOTO_SUBS : c==="util" ? UTIL_SUBS : null;
+const subName = i => i.cat==="moto" ? MOTO_NAME[i.sub] : i.cat==="util" ? UTIL_NAME[i.sub] : null;
 let pickedSub = null;
 const CHIP_CATS = CATS.filter(c=>!c.sep).concat(CATS.filter(c=>c.sep));
 const isSep = i => !!(CAT[i.cat] && CAT[i.cat].sep);
@@ -578,7 +580,7 @@ function renderEntry(){
   else $("cats").innerHTML = `<div class="wrapchips">${CHIP_CATS.map(chip).join("")}</div>`;
   $("newCat").hidden = calc!=="bar";
   $("cmt").hidden = !(r.cat && catOf(r.cat).sep);
-  { const ms=$("motoSub"); const bu = calc==="bar" && isBarUtil(r.cat); ms.hidden = !bu && (calc==="bar" || r.cat!=="moto"); ms.setAttribute("aria-label", bu?"Что по коммуналке":"Что по мотоциклу");
+  { const ms=$("motoSub"); const bu = calc==="bar" ? isBarUtil(r.cat) : r.cat==="util"; ms.hidden = !bu && (calc==="bar" || r.cat!=="moto"); ms.setAttribute("aria-label", bu?"Что по коммуналке":"Что по мотоциклу");
     if(bu){ const sub = pickedSub || utilSubGuess($("note").value); ms.innerHTML = UTIL_SUBS.map(([id,n])=>`<button type="button" class="chip" data-sub="${id}" aria-pressed="${id===sub}">${n}</button>`).join(""); }
     else if(r.cat==="moto"){ const sub = pickedSub || motoSubGuess($("note").value); ms.innerHTML = MOTO_SUBS.map(([id,n])=>`<button type="button" class="chip" data-sub="${id}" aria-pressed="${id===sub}">${n}</button>`).join(""); } }
   const b=$("saveBtn"); b.disabled=!r.amount;
@@ -617,6 +619,7 @@ async function save(){
   if(inUSD){ rec.orig={amount:rawVal(), cur:"USD", rate:usdRate()}; }
   if(CAT[r.cat].sep && $("cmt").value.trim()) rec.comment=$("cmt").value.trim();
   if(r.cat==="moto"){ const s=pickedSub||motoSubGuess(r.note); if(s) rec.sub=s; }
+  if(r.cat==="util"){ const s=pickedSub||utilSubGuess(r.note); if(s) rec.sub=s; }
   const keep={amtStr, note:$("note").value};
   amtStr=""; $("note").value=""; $("cmt").value=""; pickedCat=null; pickedSub=null; when="now"; $("wCustom").value="";
   const d=new Date(r.ts); if(d.getFullYear()!==viewY || d.getMonth()!==viewM){ viewY=d.getFullYear(); viewM=d.getMonth(); }
@@ -918,7 +921,7 @@ function renderList(list){
     const d = new Date(arr[0].ts); const we=isWE(d); const sum=arr.filter(isDaily).reduce((s,i)=>s+i.amount,0);
     h += `<div class="day"><div class="dayh"><span class="d">${d.getDate()} ${MONTHS_G[d.getMonth()]}, ${WD_FULL[d.getDay()]}${we?' <span class="pill we">выходной</span>':""}</span><span class="sum">${esc(money(sum,2))}</span></div><div class="items">`;
     arr.forEach(i=>{ const t=new Date(i.ts);
-      h += `<button class="it" data-id="${esc(i.id)}"><span class="dot" style="background:var(--c-${CAT[i.cat]?i.cat:"other"})"></span><span class="t"><div class="n">${esc(i.note)}${isSep(i)?' <span class="pill">вне итога</span>':isUtil(i)?' <span class="pill">коммуналка</span>':""}</div>${i.comment?`<div class="m">${esc(i.comment)}</div>`:""}<div class="m">${esc((CAT[i.cat]||CAT.other).name)}${i.cat==="moto"&&MOTO_NAME[i.sub]?" · "+MOTO_NAME[i.sub]:""} · ${i.approx?"время примерное":pad(t.getHours())+":"+pad(t.getMinutes())}</div></span><span class="a">${esc(money(i.amount,2))}${i.orig?`<div class="m" style="text-align:right">${i.orig.amount} $</div>`:""}</span></button>`; });
+      h += `<button class="it" data-id="${esc(i.id)}"><span class="dot" style="background:var(--c-${CAT[i.cat]?i.cat:"other"})"></span><span class="t"><div class="n">${esc(i.note)}${isSep(i)?' <span class="pill">вне итога</span>':isUtil(i)?' <span class="pill">коммуналка</span>':""}</div>${i.comment?`<div class="m">${esc(i.comment)}</div>`:""}<div class="m">${esc((CAT[i.cat]||CAT.other).name)}${subName(i)?" · "+subName(i):""} · ${i.approx?"время примерное":pad(t.getHours())+":"+pad(t.getMinutes())}</div></span><span class="a">${esc(money(i.amount,2))}${i.orig?`<div class="m" style="text-align:right">${i.orig.amount} $</div>`:""}</span></button>`; });
     h += `</div></div>`;
   }
   $("view").innerHTML = h;
@@ -976,6 +979,11 @@ function renderStats(all){
       <div class="tot"><span>Итого в месяц</span><span>${esc(money(all,0))} · $${Math.round(all/(+fixed.rates.USD||1)).toLocaleString("ru-RU")}</span></div>
       <div><span>В день</span><b>${esc(money(all/daysInMonth,0))}</b></div></div>
       ${fixed.items.some(it=>!(+it.amount))?`<p class="note" style="margin:8px 0 0">Не у всех постоянных статей есть сумма. Впиши их во вкладке «Постоянные».</p>`:""}</div>`;
+    if(utilFx+utilVar>0){ const by={}; UTIL_SUBS.forEach(([id])=>by[id]=0); let other=0; utilList.forEach(i=>{ if(by[i.sub]!=null) by[i.sub]+=i.amount; else { const g=utilSubGuess(i.note); if(g) by[g]+=i.amount; else other+=i.amount; } });
+      const netFx=fixed.items.filter(it=>/интернет|internet/i.test(it.name||"")).reduce((t,it)=>t+fixedFor(it,viewY,viewM),0); const otherFx=utilFx-netFx; by.net+=netFx;
+      h += `<div class="card"><h2>Коммуналка по статьям · ${esc(money(utilFx+utilVar,0))}</h2><div class="tops">`+UTIL_SUBS.map(([id,n])=>`<div><span>${n}${id==="net"&&netFx?' <small class="note">из постоянных</small>':""}</span><b>${by[id]?esc(money(by[id],2)):"—"}</b></div>`).join("")
+        +(other?`<div><span>Без статьи</span><b>${esc(money(other,2))}</b></div>`:"")+(otherFx>0?`<div><span>Другое из постоянных</span><b>${esc(money(otherFx,2))}</b></div>`:"")
+        +`</div><p class="note" style="margin:8px 0 0">Счёт записывай с категорией «Коммуналка» и выбирай статью под ней. Интернет уже идёт из постоянных, отдельно его записывать не нужно.</p></div>`; }
     const sc = k => (isCur ? (byCat[k]||0)/daysCounted*daysInMonth : (byCat[k]||0));
     const ideas=[
       ["НДС с бензина и магазина через компанию", list.filter(vatable).reduce((s,i)=>s+i.amount,0)*18/118*(isCur?daysInMonth/daysCounted:1)],
@@ -1042,7 +1050,7 @@ function openEdit(id){
     <h3>Изменить трату</h3>
     <label>Сумма, ${CUR}<input id="eAmt" inputmode="decimal" value="${esc(String(it.amount).replace(".",","))}"></label>
     <label>Описание<input id="eNote" value="${esc(it.note)}"></label>
-    <label>Мотоцикл: что это<select id="eSub" style="font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--paper);color:var(--ink)"><option value="">—</option>${MOTO_SUBS.map(([id,n])=>`<option value="${id}"${it.sub===id?" selected":""}>${n}</option>`).join("")}</select></label>
+    <label id="eSubL"${subsFor(cat)?"":" hidden"}><span id="eSubT">${cat==="util"?"Коммуналка: что это":"Мотоцикл: что это"}</span><select id="eSub" style="font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--paper);color:var(--ink)"><option value="">—</option>${(subsFor(cat)||[]).map(([id,n])=>`<option value="${id}"${it.sub===id?" selected":""}>${n}</option>`).join("")}</select></label>
     <label>Комментарий<input id="eCmt" value="${esc(it.comment||"")}" placeholder="Необязательно"></label>
     <div class="wrapchips" id="eCats">${CHIP_CATS.map(c=>`<button type="button" class="chip" data-cat="${c.id}" aria-pressed="${c.id===cat}"><span class="dot" style="background:var(--c-${c.id})"></span>${esc(c.name)}</button>`).join("")}</div>
     <label>Дата и время<input id="eWhen" type="datetime-local" value="${toLocalInput(it.ts)}"></label>
@@ -1051,12 +1059,13 @@ function openEdit(id){
   s.hidden=false;
   const close=()=>{ s.hidden=true; s.innerHTML=""; };
   s.onclick = ev=>{ if(ev.target===s) close(); };
-  $("eCats").onclick = ev=>{ const b=ev.target.closest("[data-cat]"); if(!b) return; cat=b.dataset.cat; $("eCats").querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed", String(x.dataset.cat===cat))); };
+  $("eCats").onclick = ev=>{ const b=ev.target.closest("[data-cat]"); if(!b) return; cat=b.dataset.cat; $("eCats").querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed", String(x.dataset.cat===cat)));
+    const ss=subsFor(cat); $("eSubL").hidden=!ss; if(ss){ $("eSubT").textContent = cat==="util"?"Коммуналка: что это":"Мотоцикл: что это"; $("eSub").innerHTML='<option value="">—</option>'+ss.map(([id,n])=>`<option value="${id}">${n}</option>`).join(""); } };
   $("eCancel").onclick = close;
   $("eSave").onclick = async ()=>{
     const amount = parseFloat($("eAmt").value.replace(",",".")); if(!(amount>0)){ $("eAmt").focus(); return; }
     const t = new Date($("eWhen").value).getTime();
-    const patch = {amount:Math.round(amount*100)/100, note:cap($("eNote").value.trim())||"Без описания", cat, ts: isNaN(t)?it.ts:t, comment:$("eCmt").value.trim(), sub: cat==="moto" ? ($("eSub").value||motoSubGuess($("eNote").value)||"") : ""};
+    const patch = {amount:Math.round(amount*100)/100, note:cap($("eNote").value.trim())||"Без описания", cat, ts: isNaN(t)?it.ts:t, comment:$("eCmt").value.trim(), sub: cat==="moto" ? ($("eSub").value||motoSubGuess($("eNote").value)||"") : cat==="util" ? ($("eSub").value||utilSubGuess($("eNote").value)||"") : ""};
     if(!isNaN(t) && t!==it.ts) patch.approx=false;
     try{ await updItem(id, patch); close(); flash("Сохранено"); }catch(err){ flash("Не получилось сохранить изменения."); }
   };
