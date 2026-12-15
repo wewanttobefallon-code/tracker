@@ -285,7 +285,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 /* ---------- GitHub-backed store: same API shape the page already uses (collection/doc/set/update/delete/onSnapshot).
    All data lives in one JSON file in a private repo. Every doc carries _u (last change time); deletes leave tombstones,
    so two phones writing at once merge instead of overwriting each other. ---------- */
-const APP_VER = "15.12 11:30";
+const APP_VER = "15.12 11:32";
 (function(){ const b=()=>document.getElementById("upd");
   const reload=()=>{ location.replace(location.pathname+"?v="+Date.now()); };
   const set=(fresh)=>{ const el=b(); if(!el) return; el.textContent = fresh ? "Обновить ↻" : "↻ "+APP_VER; el.style.color = fresh ? "var(--accent)" : ""; el.style.fontWeight = fresh ? "800" : ""; };
@@ -834,15 +834,15 @@ function barCalc(y,m){
 const BARFIX_DEFAULT = {start:"2026-12",
   items:[
     {id:"rent",name:"Аренда",group:"Аренда",kind:"month",amount:600,cur:"USD"},
-    {id:"bartender",name:"Бармен",group:"ЗП бар",kind:"day",amount:100},
+    {self:true,id:"bartender",name:"Бармен",group:"ЗП бар",kind:"day",amount:100},
     {id:"manager",name:"Бар-менеджер",group:"ЗП бар",kind:"month",amount:1400,parts:[[1,500],[20,900]]},
-    {id:"cook",name:"Повар",group:"ЗП кухня",kind:"shift",amount:80},
-    {id:"lesha",name:"Лёша",group:"ЗП кухня",kind:"shift",amount:120},
+    {self:true,id:"cook",name:"Повар",group:"ЗП кухня",kind:"shift",amount:80},
+    {self:true,id:"lesha",name:"Лёша",group:"ЗП кухня",kind:"shift",amount:120},
     {id:"lesha_bonus",name:"Премия Лёше",group:"ЗП кухня",kind:"monthvar",amount:500},
     {id:"accountant",name:"Бухгалтер",group:"ЗП ещё",kind:"month",amount:300},
     {id:"buyer",name:"Закупщик",group:"ЗП ещё",kind:"month",amount:300},
-    {id:"buyer_fuel",name:"Бензин закупщика",group:"ЗП ещё",kind:"week",amount:45},
-    {id:"cleaner",name:"Уборщица",group:"ЗП ещё",kind:"week",amount:180},
+    {self:true,id:"buyer_fuel",name:"Бензин закупщика",group:"ЗП ещё",kind:"week",amount:45},
+    {self:true,id:"cleaner",name:"Уборщица",group:"ЗП ещё",kind:"week",amount:180},
     {id:"orkin",name:"ORKIN",group:"ORKIN",kind:"month",amount:214}],
   shiftDef:{0:"cook",1:"cook",2:"cook",3:"cook",4:"lesha",5:"lesha",6:"lesha"},
   shift:{}, dayAmt:{"2026-12-31":{bartender:200}}, monthAmt:{}};
@@ -850,7 +850,9 @@ const FIX_RE = {"Премия Лёше":/преми.*л[её]ш|л[её]ш.*пр
 let barFix = JSON.parse(JSON.stringify(BARFIX_DEFAULT)), barFixRef = null, barFixT = null;
 const FIX_GROUPS = () => new Set(barFix.items.map(i=>i.group).filter(g=>!barFix.items.some(i=>i.name===g)));
 const fixByName = () => Object.fromEntries(barFix.items.map(i=>[i.name,i]));
-function ensureFixCats(){ barFix.items.forEach(it=>{ if(!barCats.some(c=>c.name===it.name)) barCats.push({id:it.name,name:it.name,kind:"fixed"}); }); }
+const SELF_DEF = new Set(["bartender","cook","lesha","buyer_fuel","cleaner"]);
+function migrateFix(){ (barFix.items||[]).forEach(it=>{ if(it.self===undefined) it.self = SELF_DEF.has(it.id); }); }
+function ensureFixCats(){ migrateFix(); barFix.items.forEach(it=>{ if(!barCats.some(c=>c.name===it.name)) barCats.push({id:it.name,name:it.name,kind:"fixed"}); }); }
 function saveBarFix(){ clearTimeout(barFixT); barFixT=setTimeout(()=>{ const snap=JSON.parse(JSON.stringify(barFix));
   if(barFixRef) barFixRef.set(snap).catch(()=>flash("Не получилось сохранить постоянные бара.")); else { try{ localStorage.setItem("traty-barfix",JSON.stringify(snap)); }catch(e){} } }, 400); }
 try{ const l=JSON.parse(localStorage.getItem("traty-barfix")||"null"); if(l&&l.items) barFix=l; }catch(e){}
@@ -870,7 +872,7 @@ function fixDue(it,y,m,upTo){ if(!fixActive(y,m)) return 0; let s=0; const n=Mat
 function fixDueSoFar(it,y,m){ const t=new Date(), ty=t.getFullYear(), tm=t.getMonth();
   if(y<ty || (y===ty&&m<tm)) return fixDue(it,y,m); if(y===ty&&m===tm) return fixDue(it,y,m,t.getDate()); return 0; }
 const fixPaid = (it,y,m) => barInMonth(y,m).filter(i=>i.cat===it.name).reduce((s,i)=>s+i.amount,0);
-function fixDebt(it){ const [sy,sm]=(barFix.start||"2026-12").split("-").map(Number); const t=new Date(); let y=sy, m=sm-1, debt=0;
+function fixDebt(it){ if(it.self) return 0; const [sy,sm]=(barFix.start||"2026-12").split("-").map(Number); const t=new Date(); let y=sy, m=sm-1, debt=0;
   while(y<t.getFullYear() || (y===t.getFullYear() && m<=t.getMonth())){ debt += fixDueSoFar(it,y,m) - fixPaid(it,y,m); m++; if(m>11){ m=0; y++; } }
   return Math.round(debt*100)/100; }
 function fixDesc(it,y,m){ const r=String(barRate(barMonths[mKey(y,m)])).replace(".",",");
@@ -883,20 +885,20 @@ function fixDesc(it,y,m){ const r=String(barRate(barMonths[mKey(y,m)])).replace(
 let fixSelDay = null, fixOpen = false;
 function renderBarFixCard(y,m){
   const rows=barFix.items.map(it=>({it, due:fixDue(it,y,m), paid:fixPaid(it,y,m), debt:fixDebt(it)}));
-  const due=rows.reduce((s,r)=>s+r.due,0), paid=rows.reduce((s,r)=>s+r.paid,0), debt=rows.reduce((s,r)=>s+Math.max(0,r.debt),0);
+  const due=rows.reduce((s,r)=>s+r.due,0), paid=rows.reduce((s,r)=>s+(r.it.self?Math.max(r.paid,fixDueSoFar(r.it,y,m)):r.paid),0), debt=rows.reduce((s,r)=>s+Math.max(0,r.debt),0);
   let h=`<div class="card"><h2>Постоянные бара · ${esc(MONTHS[m])}</h2>
   <div class="kpis" style="margin-bottom:10px"><div class="kpi"><div class="l">Начислено</div><div class="v">${esc(money(due,0))}</div></div><div class="kpi"><div class="l">Оплачено</div><div class="v">${esc(money(paid,0))}</div></div><div class="kpi"><div class="l">Долг сейчас</div><div class="v" style="color:${debt>0.5?"var(--accent)":"var(--c-grocery)"}">${esc(money(debt,0))}</div></div></div>
   <div class="tops fixlist">`;
   rows.forEach(({it,due,paid,debt})=>{
-    const st = debt>0.5 ? `<button type="button" class="chip" data-fixpay="${esc(it.id)}" style="border-color:var(--accent);color:var(--accent);font-weight:700">Оплатить ${esc(money(debt,0))}</button>`
+    const st = it.self ? `<span class="note">берёт сам</span>` : debt>0.5 ? `<button type="button" class="chip" data-fixpay="${esc(it.id)}" style="border-color:var(--accent);color:var(--accent);font-weight:700">Оплатить ${esc(money(debt,0))}</button>`
       : (paid+0.5<due && debt>-0.5) ? `<span class="note">${paid>0?"пока всё оплачено":"ещё рано"}</span>`
       : (paid>0||due>0) ? `<span class="note" style="color:var(--c-grocery);font-weight:700">✓ оплачено${debt<-0.5?` · аванс ${esc(money(-debt,0))}`:""}</span>` : `<span class="note">—</span>`;
     h+=`<div style="align-items:center"><span>${esc(it.name)}<small class="note" style="display:block">${esc(fixDesc(it,y,m))} · за месяц ${esc(money(due,0))}${paid?` · оплачено ${esc(money(paid,0))}`:""}</small></span>${st}</div>`; });
-  h+=`</div><p class="note" style="margin:8px 0 0">Долг копится с декабря: начислено по сегодняшний день минус оплаты. «Оплатить» записывает трату бара на сумму долга. Можно и просто записать трату в калькуляторе с этой категорией, например «оркин 214», и она закроет долг.</p>
+  h+=`</div><p class="note" style="margin:8px 0 0">Долг копится с декабря: начислено по сегодняшний день минус оплаты. Кто берёт сам из кассы, у того долга нет, но в расходах он учитывается. «Оплатить» записывает трату бара на сумму долга. Можно и просто записать трату в калькуляторе с этой категорией, например «оркин 214», и она закроет долг.</p>
   <details id="fixDet" style="margin-top:10px"${fixOpen?" open":""}><summary style="cursor:pointer;font-weight:700">Ставки и смены</summary><div class="fx" style="margin-top:8px">`;
   barFix.items.forEach(it=>{ const v = it.kind==="monthvar" ? (((barFix.monthAmt||{})[mKey(y,m)]||{})[it.id] ?? it.amount) : it.amount;
     const unit = it.kind==="day"?"₾ в день":it.kind==="shift"?"₾ за смену":it.kind==="week"?"₾ в неделю":it.kind==="monthvar"?`₾ за ${MONTHS[m]}`:it.cur==="USD"?"$ в месяц":"₾ в месяц";
-    h+=`<div class="fxrow"><span class="fxname">${esc(it.name)}</span><span></span><div class="fxline"><input class="fxamt" data-fixamt="${esc(it.id)}" inputmode="decimal" value="${esc(String(v).replace(".",","))}" aria-label="${esc(it.name)}"><span class="note">${unit}</span></div></div>`; });
+    h+=`<div class="fxrow"><span class="fxname">${esc(it.name)}</span><span></span><div class="fxline"><input class="fxamt" data-fixamt="${esc(it.id)}" inputmode="decimal" value="${esc(String(v).replace(".",","))}" aria-label="${esc(it.name)}"><span class="note">${unit}</span></div><label class="note" style="display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" data-fixself="${esc(it.id)}"${it.self?" checked":""}> берёт сам из кассы, долга нет</label></div>`; });
   h+=`</div>`;
   const first=new Date(y,m,1).getDay(), off=(first+6)%7, n=dimOf(y,m);
   const grid=(cell)=>`<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px">${["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(w=>`<span class="note" style="text-align:center">${w}</span>`).join("")}${"<span></span>".repeat(off)}${Array.from({length:n},(_,i)=>cell(i+1)).join("")}</div>`;
@@ -931,6 +933,7 @@ $("view").addEventListener("change", e=>{
   if(el.dataset.fixamt){ const it=barFix.items.find(i=>i.id===el.dataset.fixamt); const v=parseFloat(el.value.replace(",",".")); if(!it||!(v>=0)) return;
     if(it.kind==="monthvar"){ barFix.monthAmt=barFix.monthAmt||{}; const mk=mKey(viewY,viewM); barFix.monthAmt[mk]=barFix.monthAmt[mk]||{}; barFix.monthAmt[mk][it.id]=v; } else it.amount=v;
     saveBarFix(); renderBar(); return; }
+  if(el.dataset.fixself){ const it=barFix.items.find(i=>i.id===el.dataset.fixself); if(it){ it.self=el.checked; saveBarFix(); renderBar(); } return; }
   if(el.id==="fixDayIn" && fixSelDay){ const k=dKey(viewY,viewM,fixSelDay); const v=parseFloat(el.value.replace(",",".")); barFix.dayAmt=barFix.dayAmt||{};
     if(isNaN(v)){ if(barFix.dayAmt[k]){ delete barFix.dayAmt[k].bartender; if(!Object.keys(barFix.dayAmt[k]).length) delete barFix.dayAmt[k]; } }
     else { barFix.dayAmt[k]=barFix.dayAmt[k]||{}; barFix.dayAmt[k].bartender=v; }
