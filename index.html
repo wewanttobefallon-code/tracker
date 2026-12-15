@@ -969,7 +969,7 @@ function renderStats(all){
     <div class="kpi"><div class="l">В среднем в день</div><div class="v">${esc(money(total/daysCounted,0))}</div></div>
     <div class="kpi"><div class="l">Записей</div><div class="v">${list.length} <small>шт.</small></div></div></div>`;
   { const fx=fixedMonth(viewY,viewM); const once = (byCat.util||0)+(byCat.phone||0)+(byCat.subs||0)+(byCat.moto||0); const varProj = isCur ? (total-once)/daysCounted*daysInMonth+once : total; const all=fx+varProj+utilList.reduce((s,i)=>s+i.amount,0);
-    const isUtilFx = it => /интернет|internet|коммунал/i.test(it.name||"");
+    const isUtilFx = it => /интернет|internet|коммунал|уборк|мусор/i.test(it.name||"");
     const utilFx = fixed.items.filter(isUtilFx).reduce((s,it)=>s+fixedFor(it,viewY,viewM),0); const utilVar = utilList.reduce((s,i)=>s+i.amount,0);
     const fxTop=fixed.items.filter(it=>!isUtilFx(it)).map(it=>[it.name||"Без названия",fixedFor(it,viewY,viewM)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
     h += `<div class="card"><h2>Реальная стоимость жизни${isCur?" · прогноз на месяц":""}</h2><div class="col2">
@@ -980,10 +980,10 @@ function renderStats(all){
       <div><span>В день</span><b>${esc(money(all/daysInMonth,0))}</b></div></div>
       ${fixed.items.some(it=>!(+it.amount))?`<p class="note" style="margin:8px 0 0">Не у всех постоянных статей есть сумма. Впиши их во вкладке «Постоянные».</p>`:""}</div>`;
     if(utilFx+utilVar>0){ const by={}; UTIL_SUBS.forEach(([id])=>by[id]=0); let other=0; utilList.forEach(i=>{ if(by[i.sub]!=null) by[i.sub]+=i.amount; else { const g=utilSubGuess(i.note); if(g) by[g]+=i.amount; else other+=i.amount; } });
-      const netFx=fixed.items.filter(it=>/интернет|internet/i.test(it.name||"")).reduce((t,it)=>t+fixedFor(it,viewY,viewM),0); const otherFx=utilFx-netFx; by.net+=netFx;
-      h += `<div class="card"><h2>Коммуналка по статьям · ${esc(money(utilFx+utilVar,0))}</h2><div class="tops">`+UTIL_SUBS.map(([id,n])=>`<div><span>${n}${id==="net"&&netFx?' <small class="note">из постоянных</small>':""}</span><b>${by[id]?esc(money(by[id],2)):"—"}</b></div>`).join("")
+      const netFx=fixed.items.filter(it=>/интернет|internet/i.test(it.name||"")).reduce((t,it)=>t+fixedFor(it,viewY,viewM),0); const cleanFx=fixed.items.filter(it=>/уборк|мусор/i.test(it.name||"")).reduce((t,it)=>t+fixedFor(it,viewY,viewM),0); const otherFx=utilFx-netFx-cleanFx; by.net+=netFx; by.clean+=cleanFx;
+      h += `<div class="card"><h2>Коммуналка по статьям · ${esc(money(utilFx+utilVar,0))}</h2><div class="tops">`+UTIL_SUBS.map(([id,n])=>`<div><span>${n}${(id==="net"&&netFx)||(id==="clean"&&cleanFx)?' <small class="note">из постоянных</small>':""}</span><b>${by[id]?esc(money(by[id],2)):"—"}</b></div>`).join("")
         +(other?`<div><span>Без статьи</span><b>${esc(money(other,2))}</b></div>`:"")+(otherFx>0?`<div><span>Другое из постоянных</span><b>${esc(money(otherFx,2))}</b></div>`:"")
-        +`</div><p class="note" style="margin:8px 0 0">Счёт записывай с категорией «Коммуналка» и выбирай статью под ней. Интернет уже идёт из постоянных, отдельно его записывать не нужно.</p></div>`; }
+        +`</div><p class="note" style="margin:8px 0 0">Счёт записывай с категорией «Коммуналка» и выбирай статью под ней. Интернет и уборка/мусор идут из постоянных, отдельно их записывать не нужно.</p></div>`; }
     const sc = k => (isCur ? (byCat[k]||0)/daysCounted*daysInMonth : (byCat[k]||0));
     const ideas=[
       ["НДС с бензина и магазина через компанию", list.filter(vatable).reduce((s,i)=>s+i.amount,0)*18/118*(isCur?daysInMonth/daysCounted:1)],
