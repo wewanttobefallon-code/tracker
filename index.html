@@ -285,7 +285,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 /* ---------- GitHub-backed store: same API shape the page already uses (collection/doc/set/update/delete/onSnapshot).
    All data lives in one JSON file in a private repo. Every doc carries _u (last change time); deletes leave tombstones,
    so two phones writing at once merge instead of overwriting each other. ---------- */
-const APP_VER = "15.12 11:37";
+const APP_VER = "15.12 20:25";
 (function(){ const b=()=>document.getElementById("upd");
   const reload=()=>{ location.replace(location.pathname+"?v="+Date.now()); };
   const set=(fresh)=>{ const el=b(); if(!el) return; el.textContent = fresh ? "Обновить ↻" : "↻ "+APP_VER; el.style.color = fresh ? "var(--accent)" : ""; el.style.fontWeight = fresh ? "800" : ""; };
@@ -943,6 +943,49 @@ $("view").addEventListener("change", e=>{
     else { barFix.dayAmt[k]=barFix.dayAmt[k]||{}; barFix.dayAmt[k].bartender=v; }
     fixSelDay=null; saveBarFix(); renderBar(); }
 });
+// ---- Bar month review: metrics vs. industry benchmarks + advice ----
+const RV_GROUPS = {
+  cogs:["Закупка (себестоимость)"], labor:["ЗП бар","ЗП кухня","ЗП ещё","Премии"], rent:["Аренда"], util:["Коммуналка"],
+  tax:["НДС","1%","Подоходный"], loss:["Потери по пиву","Потери по кухне"], mkt:["Реклама","Постер"], capex:["Апгрейд бара"] };
+function barGroups(C){ const g={}; for(const k in RV_GROUPS) g[k]=0; let other=0;
+  C.lines.filter(l=>l.type!=="in").forEach(l=>{ const v=C.tot(l); const k=Object.keys(RV_GROUPS).find(k=>RV_GROUPS[k].includes(l.name)); if(k) g[k]+=v; else other+=v; });
+  g.other=other; return g; }
+function payrollParts(C){ return C.lines.filter(l=>RV_GROUPS.labor.includes(l.name) && C.tot(l)>0).map(l=>[l.name,C.tot(l)]); }
+function barReview(C,y,m){
+  const inc=C.inc; if(!(inc>0)) return `<div class="card"><h2>Разбор месяца</h2><p class="note" style="margin:0">Впиши выручку за ${esc(MONTHS[m])} в «Итоги месяца», и здесь появятся метрики бара и советы.</p></div>`;
+  const g=barGroups(C), pc=v=>v/inc*100, f=v=>Math.round(v)+"%";
+  const prime=g.cogs+g.labor, opProfit=C.profit+g.capex;
+  // fixed costs = everything except cogs, losses, VAT/turnover taxes (they scale with sales)
+  const varShare=(g.cogs+g.loss+g.tax)/inc, fixedCosts=C.out-g.cogs-g.loss-g.tax-g.capex;
+  const be = varShare<1 ? fixedCosts/(1-varShare) : 0, dim=new Date(y,m+1,0).getDate();
+  const M=[ // name, value %, good max, warn max, benchmark text
+    ["Себестоимость (закупка)", pc(g.cogs), 28, 33, "бар 20–28%, бар с кухней 28–32%"],
+    ["Зарплатный фонд", pc(g.labor), 28, 33, "25–30% выручки"],
+    ["Prime cost: закупка + зарплаты", pc(prime), 60, 65, "до 60%, предел 65%"],
+    ["Аренда", pc(g.rent), 8, 10, "6–8%, предел 10%"],
+    ["Коммуналка", pc(g.util), 4, 6, "3–5%"],
+    ["Потери", g.cogs?g.loss/g.cogs*100:0, 3, 5, "до 3% от закупки"],
+    ["Маркетинг", pc(g.mkt), 99, 99, "2–4% выручки"],
+    ["Операционная прибыль", pc(opProfit), -1, -1, "10–15% для бара"],
+    ["Чистая прибыль", pc(C.profit), -1, -1, "8–12% хорошо, 15%+ отлично"]];
+  const col=(v,good,warn,name)=>{ if(good===-1) return v>=10?"var(--c-grocery)":"var(--accent)"; if(name==="Маркетинг") return v<1.5?"var(--accent)":"var(--c-grocery)"; return v<=good?"var(--c-grocery)":"var(--accent)"; };
+  let h=`<div class="card"><h2>Разбор месяца · ${esc(MONTHS[m])}</h2><div class="tops">`+M.map(([n,v,gd,w,b])=>`<div><span>${esc(n)}<small class="note" style="display:block">норма: ${esc(b)}</small></span><b style="color:${col(v,gd,w,n)}">${f(v)}</b></div>`).join("")+`</div>`;
+  h+=`<p class="note" style="margin:8px 0 0">Точка безубыточности: ${esc(money(be,0))} выручки в месяц, это ${esc(money(be/dim,0))} в день. Сейчас ${esc(money(inc/dim,0))} в день.</p>`;
+  // advice
+  const A=[];
+  if(pc(g.cogs)>28) A.push(["Себестоимость "+f(pc(g.cogs))+" выше нормы", `Каждый процентный пункт себестоимости стоит ${money(inc/100,0)} прибыли в месяц. Что делают в мире: считают pour cost по каждой позиции (разливное пиво 20–25%, бутылочное 30–35%, коктейли 18–22%, вино 30–35%, еда 28–32%) и поднимают цену на 5–10% там, где он выше; раз в неделю делают инвентаризацию; сравнивают двух-трёх поставщиков. Отдельный рычаг: пивоварня. Если твоё пиво пойдёт на краны бара, оно обойдётся в разы дешевле покупного, и чем больше его доля в продажах, тем ниже себестоимость.`]);
+  if(pc(g.labor)>30) A.push(["Зарплаты "+f(pc(g.labor))+" выручки", `Смотрят выручку на час работы персонала по дням недели. Если в спокойные дни кухня или второй человек не отбиваются, режут смены именно там, а не ставку. Стоит отдельно записывать выручку кухни: так видно, окупает ли кухня свои ${money(g.labor?C.lines.filter(l=>l.name==="ЗП кухня").reduce((s,l)=>s+C.tot(l),0):0,0)} зарплат.`]);
+  if(pc(prime)>65) A.push(["Prime cost "+f(pc(prime))+" выше предела 65%", "Это главная метрика ресторатора: закупка плюс зарплаты. Выше 65% бар почти всегда работает на грани нуля. Цель: снизить до 60%, это даст около "+money(inc*(pc(prime)-60)/100,0)+" прибыли в месяц."]);
+  if(g.cogs && g.loss/g.cogs*100>3) A.push(["Потери "+f(g.loss/g.cogs*100)+" от закупки", "Нормальные потери на разливном пиве 2–3%. Помогает: чистка линий раз в 2 недели, правильное давление и температура, учёт выхода с кега (из 30 л около 58 порций по 0,5), журнал списаний и угощений за счёт бара с подписью."]);
+  if(pc(g.rent)<=8) A.push(["Аренда "+f(pc(g.rent))+" — это хорошо", "Аренда ниже 8% выручки считается сильной позицией. Значит, рост выручки почти целиком идёт в прибыль: каждые +10% выручки при текущей марже дают около "+money(inc*0.1*(1-varShare),0)+"."]);
+  if(pc(g.mkt)<1.5) A.push(["На маркетинг уходит "+f(pc(g.mkt)), "Бары обычно тратят 2–4% выручки. Лучше всего окупаются события с поводом: тапхаус-вечера своей пивоварни, квизы, live-музыка в слабые дни, программа для постоянных гостей."]);
+  if(g.tax) A.push(["Налоги "+f(pc(g.tax))+" выручки", "НДС платится с разницы между продажами и закупками с НДС. Каждая закупка без счёта-фактуры с НДС увеличивает налог на 18/118 её суммы. Проверь, что все поставщики дают НДС-фактуры."]);
+  if(g.capex) A.push(["Апгрейд "+money(g.capex,0)+" учитывай отдельно", "Вложения в оборудование не текущий расход. Без них операционная прибыль "+f(pc(opProfit))+", это честнее показывает, как работает бар."]);
+  if(pc(C.profit)<10) A.push(["Чистая прибыль "+f(pc(C.profit)), "Для бара ориентир 10–15%. Самые быстрые шаги обычно в таком порядке: себестоимость, затем смены в слабые дни, затем средний чек (апсейл закусок к пиву, пинта вместо 0,33, сеты)."]);
+  A.push(["Что ещё стоит записывать", "Выручку по дням (будет видно слабые дни), выручку кухни отдельно, число чеков и средний чек. С этими цифрами советы станут точнее."]);
+  h+=`<h4 style="margin:14px 0 4px">Что можно сделать лучше</h4>`+A.map(([t,d])=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><b style="font-size:14px">${esc(t)}</b><p class="note" style="margin:4px 0 0">${esc(d)}</p></div>`).join("")+`</div>`;
+  return h;
+}
 ensureFixCats();
 function renderBar(){
   const y=viewY, m=viewM, C=barCalc(y,m), {mon,lines,inc,out,profit,tot}=C;
@@ -968,7 +1011,8 @@ function renderBar(){
   const buBy={}; C.daily.filter(i=>isBarUtil(i.cat)).forEach(i=>{ const k=UTIL_NAME[utilSubOf(i)]||"без статьи"; buBy[k]=(buBy[k]||0)+i.amount; });
   barFix.items.filter(it=>it.util && it.group==="Коммуналка").forEach(it=>{ const v=fixDue(it,y,m); if(v){ const k=UTIL_NAME[it.util]; buBy[k]=(buBy[k]||0)+v; } });
   const buCap=Object.entries(buBy).map(([k,v])=>k.toLowerCase()+" "+money(v,0)).join(" · ");
-  if(rows.length) h+=`<div class="card"><h2>Куда уходят деньги бара</h2><div class="hb">`+rows.map(([n,v])=>`<div class="hrow"><span class="name">${esc(n)}${isBarUtil(n)&&buCap?`<small class="note" style="display:block;font-weight:400">${esc(buCap)}</small>`:""}</span><span class="val">${esc(money(v,0))}<small>${out?Math.round(v/out*100):0}%</small></span><div class="track"><div class="fill" style="width:${(v/mx*100).toFixed(1)}%;background:var(--accent)"></div></div></div>`).join("")+`</div>${inc?`<p class="note" style="margin:10px 0 0">Рентабельность: ${Math.round(profit/inc*100)}% от выручки.</p>`:""}</div>`;
+  const pay=payrollParts(C), payT=pay.reduce((s,x)=>s+x[1],0);
+  if(rows.length) h+=`<div class="card"><h2>Куда уходят деньги бара</h2>${payT?`<div class="tops" style="margin-bottom:10px"><div><span><b>Зарплатный фонд</b><small class="note" style="display:block">${esc(pay.map(([n,v])=>n.replace("ЗП ","")+" "+money(v,0)).join(" · "))}</small></span><b>${esc(money(payT,0))}<small class="note" style="display:block;text-align:right;font-weight:400">${inc?Math.round(payT/inc*100)+"% выручки · ":""}${out?Math.round(payT/out*100):0}% расходов</small></b></div></div>`:""}<div class="hb">`+rows.map(([n,v])=>`<div class="hrow"><span class="name">${esc(n)}${isBarUtil(n)&&buCap?`<small class="note" style="display:block;font-weight:400">${esc(buCap)}</small>`:""}</span><span class="val">${esc(money(v,0))}<small>${out?Math.round(v/out*100):0}%</small></span><div class="track"><div class="fill" style="width:${(v/mx*100).toFixed(1)}%;background:var(--accent)"></div></div></div>`).join("")+`</div>${inc?`<p class="note" style="margin:10px 0 0">Рентабельность: ${Math.round(profit/inc*100)}% от выручки.</p>`:""}</div>`;
   { const ul=lines.find(l=>isBarUtil(l.name)); const recs=C.daily.filter(i=>isBarUtil(i.cat));
     if(ul && tot(ul)>0 || recs.length){ const by={}; UTIL_SUBS.forEach(([id])=>by[id]=0); let other=0; recs.forEach(i=>{ const u=utilSubOf(i); if(u) by[u]+=i.amount; else other+=i.amount; });
       const fxU={}; barFix.items.filter(it=>it.util && it.group==="Коммуналка").forEach(it=>{ const v=fixDue(it,y,m); by[it.util]+=v; fxU[it.util]=(fxU[it.util]||0)+v; });
@@ -980,6 +1024,7 @@ function renderBar(){
   if(all.length) h+=`<div class="card"><h2>Записи бара за ${esc(MONTHS[m])}</h2><div class="tops">`+all.map(i=>{ const d=new Date(i.ts); return `<div><span>${d.getDate()} ${MONTHS_G[d.getMonth()]} · ${esc(i.note)} <small>${esc(i.src==="me"?CAT[i.cat].name:i.cat+(isBarUtil(i.cat)&&UTIL_NAME[utilSubOf(i)]?" · "+UTIL_NAME[utilSubOf(i)]:""))}${i.comment?" · "+esc(i.comment):""}</small></span><span style="display:flex;gap:8px;align-items:center"><b>${esc(money(i.amount,2))}</b>${i.src==="bar"?`<button type="button" class="fxdel" data-bidel="${esc(i.id)}" aria-label="Удалить">×</button>`:""}</span></div>`; }).join("")+`</div></div>`;
   const ms=[]; for(let k=5;k>=0;k--){ let yy=y, mm=m-k; while(mm<0){mm+=12;yy--;} const c=barCalc(yy,mm); ms.push({yy,mm,p:c.profit,has:!!barMonths[mKey(yy,mm)]||c.out>0,r:barRate(barMonths[mKey(yy,mm)])}); }
   if(ms.filter(x=>x.has).length>1) h+=`<div class="card"><h2>Прибыль по месяцам</h2><div class="tops">`+ms.filter(x=>x.has).map(x=>`<div><span>${cap(MONTHS[x.mm])}</span><b style="color:${x.p>=0?"var(--c-grocery)":"var(--danger)"}">${x.p>=0?"+":"−"}${esc(money(Math.abs(x.p),0))} · $${Math.round(Math.abs(x.p)/x.r).toLocaleString("ru-RU")}</b></div>`).join("")+`</div></div>`;
+  h+=barReview(C,y,m);
   h+=`</div>`;
   $("view").innerHTML=h; barRun();
 }
