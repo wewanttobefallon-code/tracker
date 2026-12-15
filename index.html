@@ -285,11 +285,11 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 /* ---------- GitHub-backed store: same API shape the page already uses (collection/doc/set/update/delete/onSnapshot).
    All data lives in one JSON file in a private repo. Every doc carries _u (last change time); deletes leave tombstones,
    so two phones writing at once merge instead of overwriting each other. ---------- */
-const APP_VER = "15.12 11:28";
+const APP_VER = "15.12 11:30";
 (function(){ const b=()=>document.getElementById("upd");
   const reload=()=>{ location.replace(location.pathname+"?v="+Date.now()); };
   const set=(fresh)=>{ const el=b(); if(!el) return; el.textContent = fresh ? "Обновить ↻" : "↻ "+APP_VER; el.style.color = fresh ? "var(--accent)" : ""; el.style.fontWeight = fresh ? "800" : ""; };
-  async function check(){ try{ const r=await fetch(location.pathname+"?check="+Date.now(),{cache:"no-store"}); if(!r.ok) return; const t=await r.text(); const m=t.match(/APP_VER = "([^"]+)"/); if(m && m[1]!==APP_VER) set(true); }catch(e){} }
+  async function check(){ try{ const r=await fetch(location.pathname+"?check="+Date.now(),{cache:"no-store"}); if(!r.ok) return; const t=await r.text(); const m=t.match(/APP_VER = "([^"]+)"/); if(m && m[1]!==APP_VER){ set(true); const a=document.activeElement, busy=(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)) || (document.getElementById("amt")||{}).textContent!=="0" || [...document.querySelectorAll(".scrim")].some(x=>!x.hidden); if(!busy) reload(); } }catch(e){} }
   document.addEventListener("DOMContentLoaded", ()=>{ set(false); b().onclick=reload; check(); });
   document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) check(); });
   setInterval(check, 5*60*1000);
