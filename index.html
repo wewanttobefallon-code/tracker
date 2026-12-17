@@ -285,7 +285,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 /* ---------- GitHub-backed store: same API shape the page already uses (collection/doc/set/update/delete/onSnapshot).
    All data lives in one JSON file in a private repo. Every doc carries _u (last change time); deletes leave tombstones,
    so two phones writing at once merge instead of overwriting each other. ---------- */
-const APP_VER = "17.12 09:56";
+const APP_VER = "17.12 10:02";
 (function(){ const b=()=>document.getElementById("upd");
   const reload=()=>{ location.replace(location.pathname+"?v="+Date.now()); };
   const set=(fresh)=>{ const el=b(); if(!el) return; el.textContent = fresh ? "Обновить ↻" : "↻ "+APP_VER; el.style.color = fresh ? "var(--accent)" : ""; el.style.fontWeight = fresh ? "800" : ""; };
@@ -761,7 +761,8 @@ $("view").addEventListener("click", e=>{
 /* ---------- bar SMA: month P&L + daily forgotten expenses ---------- */
 const BAR_DEFAULT = [
   ["Выручка","in",/выручк|касс|доход|оборот/],
-  ["Закупка (себестоимость)","var",/закуп|кег|пиво|пива|алко|вин[оа]|продукт|поставщ/],
+  ["Закупка (себестоимость)","var",/закуп|кег|пиво|пива|алко|вин[оа]|поставщ/],
+  ["Закупка кухня","var",/продукт|еда|мяс|овощ|сыр|хлеб|кухн/],
   ["Хоз расходы","var",/хоз|салфет|моющ|стакан|бокал|туалет|бумаг|пакет/],
   ["Баллоны CO2","var",/co2|со2|баллон|углекисл/],
   ["Потери по пиву","var",/потер.*пив|пролил|списан/],
@@ -821,14 +822,16 @@ const barInMonth = (y,m) => barItems.filter(i=>{ const d=new Date(i.ts); return 
 const smaPersonal = (y,m) => inMonth(y,m).filter(i=>i.cat==="smafix"||i.cat==="smaup");
 function barCalc(y,m){
   const mon=barMonth(y,m), daily=barInMonth(y,m), pers=smaPersonal(y,m), bc=BCAT();
-  const act=fixActive(y,m), fx=fixByName(); const auto={}; { const pr=pRevenue(y,m); if(pr){ auto["Выручка"]=pr; const pm=pMonth(y,m); auto["Закупка (себестоимость)"]=Math.max(0, pr-(+pm.analytics.counters.profit||0)); } } if(act){ const t=new Date(), cur=t.getFullYear()===y&&t.getMonth()===m; barFix.items.forEach(it=>{ auto[it.group]=(auto[it.group]||0)+(cur?fixDueSoFar(it,y,m):fixDue(it,y,m)); }); }
+  const act=fixActive(y,m), fx=fixByName(); const auto={}; const pauto={}; { const pr=pRevenue(y,m); if(pr){ pauto["Выручка"]=pr; const pc=pCost(y,m); if(act){ pauto["Закупка (себестоимость)"]=pc.drinks; pauto["Закупка кухня"]=pc.food; } } } if(act){ const t=new Date(), cur=t.getFullYear()===y&&t.getMonth()===m; barFix.items.forEach(it=>{ auto[it.group]=(auto[it.group]||0)+(cur?fixDueSoFar(it,y,m):fixDue(it,y,m)); }); }
   const recBy={}; daily.forEach(i=>{ if(act && fx[i.cat]) return; recBy[i.cat]=(recBy[i.cat]||0)+i.amount; });
   pers.forEach(i=>{ const k=i.cat==="smafix"?"Ремонт в баре":"Апгрейд бара"; recBy[k]=(recBy[k]||0)+i.amount; });
-  const lines=mon.lines.map((l,ix)=>({...l, ix, rec:recBy[l.name]||0, auto:auto[l.name]||0}));
+  const lines=mon.lines.map((l,ix)=>({...l, ix, rec:recBy[l.name]||0, auto:auto[l.name]||0, pauto:pauto[l.name]||0}));
   const named=new Set(mon.lines.map(l=>l.name));
-  Object.keys(recBy).filter(k=>!named.has(k)).forEach(k=>lines.push({name:k, type:(bc[k]&&bc[k].kind==="in")?"in":"out", amount:0, rec:recBy[k], auto:auto[k]||0, extra:true}));
-  Object.keys(auto).filter(k=>!named.has(k)&&!recBy[k]&&auto[k]>0).forEach(k=>lines.push({name:k,type:k==="Выручка"?"in":"out",amount:0,rec:0,auto:auto[k],extra:true}));
-  const tot=l=>((+l.amount||0) || (l.auto||0))+l.rec;
+  Object.keys(recBy).filter(k=>!named.has(k)).forEach(k=>lines.push({name:k, type:(bc[k]&&bc[k].kind==="in")?"in":"out", amount:0, rec:recBy[k], auto:auto[k]||0, pauto:pauto[k]||0, extra:true}));
+  Object.keys(auto).filter(k=>!named.has(k)&&!recBy[k]&&auto[k]>0).forEach(k=>{ named.add(k); lines.push({name:k,type:"out",amount:0,rec:0,auto:auto[k],pauto:pauto[k]||0,extra:true}); });
+  Object.keys(pauto).filter(k=>!named.has(k)&&!recBy[k]&&pauto[k]>0).forEach(k=>lines.push({name:k,type:k==="Выручка"?"in":"out",amount:0,rec:0,auto:0,pauto:pauto[k],extra:true}));
+  // manual amount wins; else schedule (auto) plus Poster estimate (pauto) unless real records exist for it
+  const tot=l=>((+l.amount||0) || ((l.auto||0) + (l.rec?0:(l.pauto||0))))+l.rec;
   const inc=lines.filter(l=>l.type==="in").reduce((s,l)=>s+tot(l),0), out=lines.filter(l=>l.type!=="in").reduce((s,l)=>s+tot(l),0);
   return {mon,daily,pers,lines,inc,out,profit:inc-out,tot};
 }
@@ -857,7 +860,7 @@ const fixByName = () => Object.fromEntries(barFix.items.map(i=>[i.name,i]));
 const SELF_DEF = new Set(["bartender","cook","lesha","buyer_fuel","cleaner"]);
 function migrateFix(){ BARFIX_DEFAULT.items.forEach(d=>{ if(!(barFix.items||[]).some(i=>i.id===d.id) && ["trash","bar_net"].includes(d.id)) barFix.items.push(JSON.parse(JSON.stringify(d))); });
   (barFix.items||[]).forEach(it=>{ if(it.self===undefined) it.self = SELF_DEF.has(it.id); }); }
-function ensureFixCats(){ migrateFix(); barFix.items.forEach(it=>{ if(!barCats.some(c=>c.name===it.name)) barCats.push({id:it.name,name:it.name,kind:"fixed"}); }); }
+function ensureFixCats(){ migrateFix(); if(!barCats.some(c=>c.name==="Закупка кухня")) barCats.splice(Math.max(0,barCats.findIndex(c=>c.name==="Закупка (себестоимость)")+1),0,{id:"Закупка кухня",name:"Закупка кухня",kind:"var"}); barFix.items.forEach(it=>{ if(!barCats.some(c=>c.name===it.name)) barCats.push({id:it.name,name:it.name,kind:"fixed"}); }); }
 function saveBarFix(){ clearTimeout(barFixT); barFixT=setTimeout(()=>{ const snap=JSON.parse(JSON.stringify(barFix));
   if(barFixRef) barFixRef.set(snap).catch(()=>flash("Не получилось сохранить постоянные бара.")); else { try{ localStorage.setItem("traty-barfix",JSON.stringify(snap)); }catch(e){} } }, 400); }
 try{ const l=JSON.parse(localStorage.getItem("traty-barfix")||"null"); if(l&&l.items) barFix=l; }catch(e){}
@@ -946,7 +949,7 @@ $("view").addEventListener("change", e=>{
 });
 // ---- Bar month review: metrics vs. industry benchmarks + advice ----
 const RV_GROUPS = {
-  cogs:["Закупка (себестоимость)"], labor:["ЗП бар","ЗП кухня","ЗП ещё","Премии"], rent:["Аренда"], util:["Коммуналка"],
+  cogs:["Закупка (себестоимость)","Закупка кухня"], labor:["ЗП бар","ЗП кухня","ЗП ещё","Премии"], rent:["Аренда"], util:["Коммуналка"],
   tax:["НДС","1%","Подоходный"], loss:["Потери по пиву","Потери по кухне"], mkt:["Реклама","Постер"], capex:["Апгрейд бара"] };
 function barGroups(C){ const g={}; for(const k in RV_GROUPS) g[k]=0; let other=0;
   C.lines.filter(l=>l.type!=="in").forEach(l=>{ const v=C.tot(l); const k=Object.keys(RV_GROUPS).find(k=>RV_GROUPS[k].includes(l.name)); if(k) g[k]+=v; else other+=v; });
@@ -998,6 +1001,10 @@ async function loadPoster(force){
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) loadPoster(); });
 const pMonth = (y,m) => { const p = poster && poster.months && poster.months[mKey(y,m)]; return p && p.analytics && p.analytics.counters ? p : null; };
 const pRevenue = (y,m) => { const p=pMonth(y,m); return p ? +p.analytics.counters.revenue||0 : 0; };
+const isFoodCat = n => /kitchen|кухн|snack|снек/i.test(n||"");
+function pCost(y,m){ const p=pMonth(y,m); if(!p) return null; const c=p.analytics.counters, all=Math.max(0,(+c.revenue||0)-(+c.profit||0));
+  const cats=Array.isArray(p.categories)?p.categories:[]; let food=0, foodRev=0; cats.forEach(x=>{ if(isFoodCat(x.category_name)){ food+=((+x.revenue||0)-(+x.profit||0))/100; foodRev+=(+x.revenue||0)/100; } });
+  return {all, food, drinks:Math.max(0,all-food), foodRev}; }
 function posterCard(y,m,C){
   const p=pMonth(y,m); if(!p) return poster ? "" : "";
   const c=p.analytics.counters, rev=+c.revenue||0, prof=+c.profit||0, cost=rev-prof, n=+c.transactions||0;
@@ -1005,10 +1012,16 @@ function posterCard(y,m,C){
   const upd = poster.updated ? new Date(poster.updated) : null;
   let h=`<div class="card"><h2>Poster · ${esc(MONTHS[m])}</h2><p class="note" style="margin:-4px 0 8px">Данные из кассы${p.to?` по ${+p.to.slice(6)} ${MONTHS_G[+p.to.slice(4,6)-1]}`:""}${upd?`, обновлено ${upd.getDate()} ${MONTHS_G[upd.getMonth()]} в ${pad(upd.getHours())}:${pad(upd.getMinutes())}`:""}. Обновляется каждые 3 часа.</p>
   <div class="kpis"><div class="kpi"><div class="l">Выручка</div><div class="v">${esc(money(rev,0))}</div></div><div class="kpi"><div class="l">Чеков</div><div class="v">${n.toLocaleString("ru-RU")}</div></div><div class="kpi"><div class="l">Средний чек</div><div class="v">${esc(money(+c.average_receipt||0,1))}</div></div></div>
-  <div class="tops" style="margin-top:10px"><div><span>Себестоимость по техкартам</span><b>${esc(money(cost,0))} · ${rev?Math.round(cost/rev*100):0}%</b></div>`;
-  const buy=C.lines.filter(l=>l.name==="Закупка (себестоимость)").reduce((s,l)=>s+(+l.amount||0)+l.rec,0);
-  if(buy>0){ const gap=buy-cost; h+=`<div><span>Закупка по твоим записям</span><b>${esc(money(buy,0))} · ${rev?Math.round(buy/rev*100):0}%</b></div>
-    <div><span>${gap>=0?"Разница: потери, списания, угощения":"Закупили меньше, чем продали по техкартам"}<small class="note" style="display:block">${gap>=0?"нормой считается до 2–3% выручки":"скорее всего, часть закупки была в прошлом месяце или техкарты завышены"}</small></span><b style="color:var(--accent)">${esc(money(Math.abs(gap),0))} · ${rev?(Math.abs(gap)/rev*100).toFixed(1).replace(".",","):0}%</b></div>`; }
+  <div class="tops" style="margin-top:10px">`;
+  const pc=pCost(y,m), manual=n=>C.lines.filter(l=>l.name===n).reduce((s,l)=>s+(+l.amount||0)+l.rec,0);
+  const bBar=manual("Закупка (себестоимость)"), bKit=manual("Закупка кухня"), drRev=rev-pc.foodRev;
+  const row=(t,sub,v,base,acc)=>`<div><span>${t}${sub?`<small class="note" style="display:block">${sub}</small>`:""}</span><b${acc?' style="color:var(--accent)"':""}>${esc(money(v,0))}${base?` · ${Math.round(v/base*100)}%`:""}</b></div>`;
+  h+=row("Напитки по техкартам","краны, бутылки, вино и остальное, % от выручки напитков",pc.drinks,drRev);
+  h+=row("Еда по техкартам","кухня и снеки, % от их выручки",pc.food,pc.foodRev);
+  if(bBar>0){ const gap=bBar-pc.drinks; h+=row("Закупка бара по твоим записям","",bBar,drRev);
+    h+=row(gap>=0?"Разница по напиткам":"Закупили напитков меньше, чем продали", gap>=0?"потери, списания, угощения, неточные техкарты или запас на следующий месяц; норма до 2–3%":"остаток с прошлого месяца или завышенные техкарты", Math.abs(gap), drRev, true); }
+  if(bKit>0){ const gap=bKit-pc.food; h+=row("Закупка кухни по твоим записям","",bKit,pc.foodRev); h+=row(gap>=0?"Разница по еде":"Закупили еды меньше, чем продали","",Math.abs(gap),pc.foodRev,true); }
+  else h+=`<p class="note" style="margin:6px 0 0">Закупку еды ты не записываешь, поэтому еда в расходах берётся по техкартам Poster${fixActive(y,m)?"":" (с декабря; ноябрь не трогал)"}.</p>`;
   h+=`</div>`;
   if(cats.length){ const mx=cats[0].rev; h+=`<h4 style="margin:14px 0 4px">Продажи по категориям</h4><div class="hb">`+cats.map(x=>`<div class="hrow"><span class="name">${esc(x.name)}<small class="note" style="display:block;font-weight:400">маржа ${x.rev?Math.round(x.prof/x.rev*100):0}% · себестоимость ${x.rev?Math.round((x.rev-x.prof)/x.rev*100):0}%</small></span><span class="val">${esc(money(x.rev,0))}<small>${rev?Math.round(x.rev/rev*100):0}%</small></span><div class="track"><div class="fill" style="width:${(x.rev/mx*100).toFixed(1)}%;background:var(--accent)"></div></div></div>`).join("")+`</div>`; }
   const wdTot=(p.analytics.data_weekday||[]).map(Number);
@@ -1022,7 +1035,9 @@ function posterAdvice(y,m,C){
   const p=pMonth(y,m); if(!p) return [];
   const A=[], c=p.analytics.counters, rev=+c.revenue||0, cost=rev-(+c.profit||0);
   const buy=C.lines.filter(l=>l.name==="Закупка (себестоимость)").reduce((s,l)=>s+(+l.amount||0)+l.rec,0);
-  if(buy>0 && rev>0){ const gap=buy-cost; if(gap/rev>0.03) A.push(["Закупка больше себестоимости по техкартам на "+money(gap,0), `По кассе продано товара на ${money(cost,0)} себестоимости, а закуплено на ${money(buy,0)}. Разница ${(gap/rev*100).toFixed(1).replace(".",",")}% выручки уходит в потери, списания, угощения или неточные техкарты. В хорошо управляемом баре это 2–3%. Помогает еженедельная инвентаризация по ключевым позициям (кеги, крепкий алкоголь) и сверка остатков в Poster с реальными.`]); }
+  const pc=pCost(y,m), bBar=C.lines.filter(l=>l.name==="Закупка (себестоимость)").reduce((s,l)=>s+(+l.amount||0)+l.rec,0), drRev=rev-pc.foodRev;
+  if(bBar>0 && drRev>0){ const gap=bBar-pc.drinks; if(gap/drRev>0.03) A.push(["Закупка напитков больше техкарт на "+money(gap,0), `Напитков продано на ${money(pc.drinks,0)} по себестоимости, а закуплено на ${money(bBar,0)}. Это ${(gap/drRev*100).toFixed(1).replace(".",",")}% выручки напитков. Часть разницы может быть запасом: кеги, купленные в конце месяца, продаются в следующем, поэтому смотри сразу на 2–3 месяца. Если разница держится выше 3%, это потери, списания и угощения. Помогает еженедельная инвентаризация кегов и крепкого алкоголя и сверка остатков в Poster с реальными.`]); }
+  if(!fixActive(y,m) && pc.food>0 && !C.lines.some(l=>l.name==="Закупка кухня"&&C.tot(l)>0)) A.push(["В расходах месяца нет закупки еды", `По техкартам еда (кухня и снеки) стоила ${money(pc.food,0)}. Если в «Закупке» еды нет совсем, реальная прибыль месяца ниже на эту сумму: ${money(C.profit-pc.food,0)} вместо ${money(C.profit,0)}. Если есть только часть, то ниже на недостающую часть, а разница по напиткам выше на самом деле меньше. С декабря трекер сам добавляет еду по техкартам, а закупки еды можно записывать в категорию «Закупка кухня».`]);
   const cats=(Array.isArray(p.categories)?p.categories:[]).map(x=>({name:(x.category_name||"").trim(), rev:(+x.revenue||0)/100, prof:(+x.profit||0)/100})).filter(x=>x.rev>0);
   const k=cats.find(x=>/kitchen|кухн/i.test(x.name)); const kLab=C.lines.filter(l=>l.name==="ЗП кухня").reduce((s,l)=>s+C.tot(l),0);
   if(k && kLab>0){ const kc=k.rev-k.prof, res=k.prof-kLab; A.push([`Кухня: ${money(k.rev,0)} выручки, ${res>=0?"окупается":"в минусе"} на ${money(Math.abs(res),0)}`, `Себестоимость кухни ${Math.round(kc/k.rev*100)}%, зарплаты кухни ${money(kLab,0)}. ${res<0?"Сама по себе кухня не окупает поваров. Это нормально, если она держит гостей дольше и они больше пьют, но стоит проверить: сократить меню до 6–8 позиций с себестоимостью до 30%, поставить закуски к пиву в каждый заказ, подумать о сменах кухни в слабые дни.":"Кухня зарабатывает больше, чем стоит. Стоит продвигать сеты пиво плюс закуска."}`]); }
@@ -1045,12 +1060,12 @@ function renderBar(){
   ${renderBarFixCard(y,m)}
   <div class="card"><h2>Итоги месяца</h2><p class="note" style="margin:-4px 0 8px">Сюда вписываешь главные цифры по итогу месяца. Траты из калькулятора сами добавляются к строке своей категории.${(()=>{const t=new Date();return t.getFullYear()===y&&t.getMonth()===m?" Месяц ещё идёт: выручка из Poster и постоянные расходы посчитаны по сегодняшний день.":(pRevenue(y,m)?" Если выручку не вписать, она берётся из Poster.":"")})()}</p>
   <div class="fxrates" style="margin-bottom:8px"><label>Курс $ на день ввода: 1 $ =<input id="barRateIn" inputmode="decimal" value="${esc(String(barRate(mon)).replace(".",","))}"> ₾</label></div><div class="fx">`;
-  lines.forEach(l=>{ const recTxt = (l.auto&&!(+l.amount)?`${money(l.auto,0)} ${(l.name==="Выручка"||l.name==="Закупка (себестоимость)")?(l.name==="Выручка"?"из Poster":"по техкартам Poster"):"по графику"} · `:"") + (l.rec ? `+ ${money(l.rec,2)} из записей · ` : "");
+  lines.forEach(l=>{ const recTxt = (l.auto&&!(+l.amount)?`${money(l.auto,0)} по графику · `:"") + (l.pauto&&!(+l.amount)&&!l.rec?`${money(l.pauto,0)} ${l.name==="Выручка"?"из Poster":"по техкартам Poster"} · `:"") + (l.rec ? `+ ${money(l.rec,2)} из записей · ` : "");
     if(l.extra){ h+=`<div class="fxrow"><span class="fxname">${esc(l.name)}</span><span></span><span class="fxgel">${esc(recTxt)}<span data-brun-x="${esc(l.name)}"></span></span></div>`; return; }
     h+=`<div class="fxrow" data-bix="${l.ix}">
       <input class="fxname" data-bf="name" value="${esc(l.name)}" aria-label="Название">
       <button type="button" class="fxdel" data-bdel="${l.ix}" aria-label="Удалить">×</button>
-      <div class="fxline"><input class="fxamt" data-bf="amount" inputmode="decimal" value="${l.amount?esc(String(l.amount).replace(".",",")):""}" placeholder="${l.auto?"авто "+Math.round(l.auto):"сумма"}" aria-label="Сумма">
+      <div class="fxline"><input class="fxamt" data-bf="amount" inputmode="decimal" value="${l.amount?esc(String(l.amount).replace(".",",")):""}" placeholder="${(l.auto||l.pauto)?"авто "+Math.round((l.auto||0)+(l.rec?0:(l.pauto||0))):"сумма"}" aria-label="Сумма">
       <select data-bf="type" aria-label="Тип">${opt("in",l.type)}доход</option>${opt("out",l.type)}расход</option></select></div><span class="fxgel">${esc(recTxt)}<span data-brun="${l.ix}"></span></span></div>`; });
   h+=`</div><button type="button" class="btn" id="barAddLine" style="margin-top:10px">+ Добавить строку</button></div>`;
   const rows=lines.filter(l=>l.type!=="in"&&tot(l)>0).map(l=>[l.name||"Без названия",tot(l)]).sort((a,b)=>b[1]-a[1]); const mx=rows.length?rows[0][1]:1;
