@@ -285,7 +285,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 /* ---------- GitHub-backed store: same API shape the page already uses (collection/doc/set/update/delete/onSnapshot).
    All data lives in one JSON file in a private repo. Every doc carries _u (last change time); deletes leave tombstones,
    so two phones writing at once merge instead of overwriting each other. ---------- */
-const APP_VER = "17.12 10:33";
+const APP_VER = "17.12 15:46";
 (function(){ const b=()=>document.getElementById("upd");
   const reload=()=>{ location.replace(location.pathname+"?v="+Date.now()); };
   const set=(fresh)=>{ const el=b(); if(!el) return; el.textContent = fresh ? "Обновить ↻" : "↻ "+APP_VER; el.style.color = fresh ? "var(--accent)" : ""; el.style.fontWeight = fresh ? "800" : ""; };
@@ -700,7 +700,16 @@ let fixedRef = null, fixedSaveT = null, fixedSaving = Promise.resolve();
 const CURS = {GEL:"₾",USD:"$",EUR:"€"};
 const toGEL = it => (+it.amount||0) * (it.cur==="GEL" ? 1 : (+fixed.rates[it.cur]||0));
 const countWd = (y,m,wd) => { let n=0; const dim=new Date(y,m+1,0).getDate(); for(let d=1; d<=dim; d++) if(new Date(y,m,d).getDay()===wd) n++; return n; };
-const fixedFor = (it,y,m) => it.per==="week" ? toGEL(it)*countWd(y,m,it.wd??4) : toGEL(it);
+// days off: it.off = [["YYYY-MM-DD","YYYY-MM-DD"], ...] — weekly payments on those days are not counted
+const isOff = (it,y,m,d) => { const k=`${y}-${pad(m+1)}-${pad(d)}`; return (it.off||[]).some(([a,b])=>k>=a && k<=b); };
+const countWdIt = (it,y,m) => { let n=0; const dim=new Date(y,m+1,0).getDate(), wd=it.wd??4; for(let d=1; d<=dim; d++) if(new Date(y,m,d).getDay()===wd && !isOff(it,y,m,d)) n++; return n; };
+const offFmt = it => (it.off||[]).map(([a,b])=>{ const f=x=>`${x.slice(8)}.${x.slice(5,7)}.${x.slice(2,4)}`; return a===b?f(a):`${f(a)}–${f(b)}`; }).join(", ");
+function offParse(str){ const out=[]; let lastY=new Date().getFullYear();
+  String(str||"").split(/[,;\n]+/).forEach(part=>{ const ds=part.trim().split(/\s*[-–—]\s*/).filter(Boolean); if(!ds.length) return;
+    const pd=t=>{ const m=t.match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?$/); if(!m) return null; let Y=m[3]?(+m[3]<100?2000+(+m[3]):+m[3]):lastY; lastY=Y; return `${Y}-${pad(+m[2])}-${pad(+m[1])}`; };
+    const a=pd(ds[0]), b=pd(ds[ds.length-1]); if(a&&b) out.push(a<=b?[a,b]:[b,a]); });
+  return out; }
+const fixedFor = (it,y,m) => it.per==="week" ? toGEL(it)*countWdIt(it,y,m) : toGEL(it);
 const fixedMonth = (y,m) => fixed.items.reduce((s,it)=>s+fixedFor(it,y,m),0);
 function loadFixedLocal(){ try{ const f=JSON.parse(localStorage.getItem("traty-fixed")||"null"); if(f&&f.items) fixed=f; }catch(e){} }
 function saveFixed(){
@@ -730,6 +739,7 @@ function renderFixed(){
       ${it.per==="week"?`<select data-f="wd" aria-label="День недели">${[1,2,3,4,5,6,0].map(d=>opt(String(d),String(it.wd??4))+WD_FULL[d]+"</option>").join("")}</select>`:""}
       </div>
       <span class="fxgel" data-gel="${ix}"></span>
+      ${it.per==="week"?`<label class="note" style="grid-column:1/-1;display:flex;flex-direction:column;gap:4px;margin-top:4px">Не работает (эти дни не считаются):<input class="fxname" data-f="off" value="${esc(offFmt(it))}" placeholder="например 22.12.26–03.01.27, 15.03.27–22.03.27" style="width:100%;font-size:14px"></label>`:""}
     </div>`; });
   h+=`</div><button type="button" class="btn" id="fxAdd" style="margin-top:10px">+ Добавить статью</button></div>
   <div class="card"><h2>Курс к лари</h2><div class="fxrates">
@@ -741,7 +751,7 @@ function renderFixed(){
 function updFixedNums(){
   const y=viewY, m=viewM, total=fixedMonth(y,m);
   document.querySelectorAll("[data-gel]").forEach(el=>{ const it=fixed.items[+el.dataset.gel]; if(!it) return;
-    el.textContent = !(+it.amount) ? "впиши сумму" : it.per==="week" ? `${countWd(y,m,it.wd??4)} × ${money(toGEL(it),0)} = ${money(fixedFor(it,y,m),0)} в ${MONTHS[m]}` : `≈ ${money(toGEL(it),0)} в месяц`; });
+    el.textContent = !(+it.amount) ? "впиши сумму" : it.per==="week" ? `${countWdIt(it,y,m)} × ${money(toGEL(it),0)}${countWd(y,m,it.wd??4)>countWdIt(it,y,m)?` (пропуск: ${countWd(y,m,it.wd??4)-countWdIt(it,y,m)})`:""} = ${money(fixedFor(it,y,m),0)} в ${MONTHS[m]}` : `≈ ${money(toGEL(it),0)} в месяц`; });
   if($("fxTotal")){ $("fxTotal").textContent=money(total,0); $("fxUsd").textContent="$"+Math.round(total/(+fixed.rates.USD||1)).toLocaleString("ru-RU"); }
 }
 $("view").addEventListener("input", e=>{
@@ -749,12 +759,14 @@ $("view").addEventListener("input", e=>{
   if(el.dataset.rate){ const v=parseFloat(el.value.replace(",",".")); if(v>0){ fixed.rates[el.dataset.rate]=v; saveFixed(); updFixedNums(); } return; }
   const row=el.closest(".fxrow"); if(!row || !el.dataset.f) return; const it=fixed.items[+row.dataset.ix];
   const f=el.dataset.f;
+  if(f==="off") return;
   if(f==="amount"){ it.amount = parseFloat(el.value.replace(",","."))||0; }
   else if(f==="wd"){ it.wd=+el.value; }
   else if(f==="per"){ it.per=el.value; if(it.per==="week" && it.wd==null) it.wd=4; saveFixed(); renderFixed(); return; }
   else it[f]=el.value;
   saveFixed(); updFixedNums();
 });
+$("view").addEventListener("change", e=>{ if(tab!=="fixed") return; const el=e.target; if(el.dataset.f!=="off") return; const row=el.closest(".fxrow"); if(!row) return; const it=fixed.items[+row.dataset.ix]; it.off=offParse(el.value); el.value=offFmt(it); saveFixed(); updFixedNums(); });
 $("view").addEventListener("click", e=>{
   if(tab!=="fixed") return;
   const d=e.target.closest("[data-del]");
