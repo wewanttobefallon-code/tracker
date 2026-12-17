@@ -285,7 +285,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 /* ---------- GitHub-backed store: same API shape the page already uses (collection/doc/set/update/delete/onSnapshot).
    All data lives in one JSON file in a private repo. Every doc carries _u (last change time); deletes leave tombstones,
    so two phones writing at once merge instead of overwriting each other. ---------- */
-const APP_VER = "17.12 10:32";
+const APP_VER = "17.12 10:33";
 (function(){ const b=()=>document.getElementById("upd");
   const reload=()=>{ location.replace(location.pathname+"?v="+Date.now()); };
   const set=(fresh)=>{ const el=b(); if(!el) return; el.textContent = fresh ? "Обновить ↻" : "↻ "+APP_VER; el.style.color = fresh ? "var(--accent)" : ""; el.style.fontWeight = fresh ? "800" : ""; };
@@ -900,7 +900,7 @@ function renderBarFixCard(y,m){
   const rows=barFix.items.filter(it=>it.group!=="Коммуналка").map(it=>({it, due:fixDue(it,y,m), paid:fixPaid(it,y,m), debt:fixDebt(it)}));
   const due=rows.reduce((s,r)=>s+r.due,0), paid=rows.reduce((s,r)=>s+(r.it.self?Math.max(r.paid,fixDueSoFar(r.it,y,m)):r.paid),0), debt=rows.reduce((s,r)=>s+Math.max(0,r.debt),0);
   let h=`<div class="card"><h2>Постоянные бара · ${esc(MONTHS[m])}</h2>
-  <div class="kpis" style="margin-bottom:10px"><div class="kpi"><div class="l">Начислено</div><div class="v">${esc(money(due,0))}</div></div><div class="kpi"><div class="l">Оплачено</div><div class="v">${esc(money(paid,0))}</div></div><div class="kpi"><div class="l">Долг сейчас</div><div class="v" style="color:${debt>0.5?"var(--accent)":"var(--c-grocery)"}">${esc(money(debt,0))}</div></div></div>
+  <div class="kpis" style="margin-bottom:10px"><div class="kpi"><div class="l">Начислено</div><div class="v">${esc(money(due,0))}</div></div><div class="kpi"><div class="l">Оплачено</div><div class="v">${esc(money(paid,0))}</div></div><div class="kpi"><div class="l">Долг сейчас</div><div class="v" style="color:${debt>0.5?"var(--accent)":"var(--c-grocery)"}">${esc(money(debt,0))}</div>${usdTxt(debt)}</div></div>
   <div class="tops fixlist">`;
   rows.forEach(({it,due,paid,debt})=>{
     const st = it.self ? `<span class="note">берёт сам</span>` : debt>0.5 ? `<button type="button" class="chip" data-fixpay="${esc(it.id)}" style="border-color:var(--accent);color:var(--accent);font-weight:700">Оплатить ${esc(money(debt,0))}</button>`
@@ -1077,12 +1077,13 @@ function taxBills(){ const out=[]; Object.keys(barMonths).sort().forEach(k=>{ co
   return out; }
 const allBills = () => bills.concat(taxBills());
 const billsExpense = (y,m) => bills.filter(b=>!b.inCost && (b.month||"")===mKey(y,m));
+const usdTxt = v => { const t=new Date(); const r=barRate(barMonths[mKey(t.getFullYear(),t.getMonth())]); return `<div class="l" style="margin-top:2px">$${Math.round(v/r).toLocaleString("ru-RU")}</div>`; };
 function billsCard(){
   const AB=allBills(); const open=billRank(AB.filter(b=>billLeft(b)>0)), done=AB.filter(b=>billLeft(b)<=0).sort((a,b)=>(b.paidAt||0)-(a.paidAt||0)).slice(0,10);
   const left=open.reduce((s,b)=>s+billLeft(b),0), over=open.filter(b=>(billDays(b)??1)<0).length;
   const fixDebtAll=barFix.items.reduce((s,it)=>s+Math.max(0,fixDebt(it)),0);
   let h=`<div class="card"><h2>Очередь на оплату</h2>
-  <div class="kpis" style="margin-bottom:10px"><div class="kpi"><div class="l">Счета</div><div class="v">${esc(money(left,0))}</div><div class="l" style="margin-top:2px">${open.length} шт.${over?` · просрочено ${over}`:""}</div></div><div class="kpi"><div class="l">Постоянные</div><div class="v">${esc(money(fixDebtAll,0))}</div></div><div class="kpi"><div class="l">Все долги</div><div class="v" style="color:var(--accent)">${esc(money(left+fixDebtAll,0))}</div></div></div>`;
+  <div class="kpis" style="margin-bottom:10px"><div class="kpi"><div class="l">Счета</div><div class="v">${esc(money(left,0))}</div>${usdTxt(left)}<div class="l">${open.length} шт.${over?` · просрочено ${over}`:""}</div></div><div class="kpi"><div class="l">Постоянные</div><div class="v">${esc(money(fixDebtAll,0))}</div>${usdTxt(fixDebtAll)}</div><div class="kpi"><div class="l">Все долги</div><div class="v" style="color:var(--accent)">${esc(money(left+fixDebtAll,0))}</div>${usdTxt(left+fixDebtAll)}</div></div>`;
   if(!open.length) h+=`<p class="note" style="margin:0 0 8px">Неоплаченных счетов нет.</p>`;
   else h+=`<div class="tops fixlist">`+open.map((b,i)=>{ const d=billDays(b); const due = d==null ? "без срока" : d<0 ? `просрочен на ${-d} дн.` : d===0 ? "сегодня" : `до ${+b.due.slice(8)} ${MONTHS_G[+b.due.slice(5,7)-1]}`;
     const paid=(+b.amount||0)-billLeft(b);
