@@ -285,7 +285,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 /* ---------- GitHub-backed store: same API shape the page already uses (collection/doc/set/update/delete/onSnapshot).
    All data lives in one JSON file in a private repo. Every doc carries _u (last change time); deletes leave tombstones,
    so two phones writing at once merge instead of overwriting each other. ---------- */
-const APP_VER = "17.12 10:02";
+const APP_VER = "17.12 10:17";
 (function(){ const b=()=>document.getElementById("upd");
   const reload=()=>{ location.replace(location.pathname+"?v="+Date.now()); };
   const set=(fresh)=>{ const el=b(); if(!el) return; el.textContent = fresh ? "Обновить ↻" : "↻ "+APP_VER; el.style.color = fresh ? "var(--accent)" : ""; el.style.fontWeight = fresh ? "800" : ""; };
@@ -456,7 +456,7 @@ const LS = "traty-v1";
 function lsLoad(){ try{ return JSON.parse(localStorage.getItem(LS)||"[]"); }catch(e){ return []; } }
 function lsSave(){ try{ localStorage.setItem(LS, JSON.stringify(items)); }catch(e){} }
 function setItems(arr){ items = arr.filter(x=>typeof x.amount==="number" && typeof x.ts==="number").sort((a,b)=>b.ts-a.ts); render(); }
-function useLocal(msg){ mode="local"; fixedRef=null; barCol=null; barMCol=null; barFixRef=null; barLoadLocal(); loadFixedLocal(); $("sync").textContent = msg; setItems(lsLoad()); }
+function useLocal(msg){ mode="local"; fixedRef=null; barCol=null; barMCol=null; barFixRef=null; billsCol=null; barLoadLocal(); loadFixedLocal(); $("sync").textContent = msg; setItems(lsLoad()); }
 
 async function boot(){
   const db = GHDB.db;
@@ -465,6 +465,8 @@ async function boot(){
   barCol = db.collection("bar"); barMCol = db.collection("barMonths");
   barCatsRef = db.doc("settings/barcats");
   barFixRef = db.doc("settings/barfixed");
+  billsCol = db.collection("settings");
+  billsCol.onSnapshot(s=>{ bills=s.docs.filter(d=>d.id.startsWith("bill-")).map(d=>Object.assign({id:d.id},d.data())); if(tab==="bar") render(); }, ()=>{});
   barFixRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); if(d&&Array.isArray(d.items)){ barFix=JSON.parse(JSON.stringify(d)); ensureFixCats(); if(tab==="bar") render(); } } else if(GHDB.configured()) { /* first run: seed schedule */ } }, ()=>{});
   barCatsRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); if(d&&Array.isArray(d.cats)&&d.cats.length){ barCats=JSON.parse(JSON.stringify(d.cats)); ensureFixCats(); renderEntry(); } } }, ()=>{});
   barCol.onSnapshot(s=>{ barItems=s.docs.map(d=>Object.assign({id:d.id},d.data())); render(); }, ()=>{});
@@ -825,6 +827,7 @@ function barCalc(y,m){
   const act=fixActive(y,m), fx=fixByName(); const auto={}; const pauto={}; { const pr=pRevenue(y,m); if(pr){ pauto["Выручка"]=pr; const pc=pCost(y,m); if(act){ pauto["Закупка (себестоимость)"]=pc.drinks; pauto["Закупка кухня"]=pc.food; } } } if(act){ const t=new Date(), cur=t.getFullYear()===y&&t.getMonth()===m; barFix.items.forEach(it=>{ auto[it.group]=(auto[it.group]||0)+(cur?fixDueSoFar(it,y,m):fixDue(it,y,m)); }); }
   const recBy={}; daily.forEach(i=>{ if(act && fx[i.cat]) return; recBy[i.cat]=(recBy[i.cat]||0)+i.amount; });
   pers.forEach(i=>{ const k=i.cat==="smafix"?"Ремонт в баре":"Апгрейд бара"; recBy[k]=(recBy[k]||0)+i.amount; });
+  billsExpense(y,m).forEach(b=>{ const k=b.cat||"Прочее"; recBy[k]=(recBy[k]||0)+(+b.amount||0); });
   const lines=mon.lines.map((l,ix)=>({...l, ix, rec:recBy[l.name]||0, auto:auto[l.name]||0, pauto:pauto[l.name]||0}));
   const named=new Set(mon.lines.map(l=>l.name));
   Object.keys(recBy).filter(k=>!named.has(k)).forEach(k=>lines.push({name:k, type:(bc[k]&&bc[k].kind==="in")?"in":"out", amount:0, rec:recBy[k], auto:auto[k]||0, pauto:pauto[k]||0, extra:true}));
@@ -1047,6 +1050,62 @@ function posterAdvice(y,m,C){
   const tp=cats.find(x=>/tap/i.test(x.name)); if(tp && rev) A.push([`Краны: ${Math.round(tp.rev/rev*100)}% выручки, маржа ${Math.round(tp.prof/tp.rev*100)}%`, "Разливное пиво — главный источник прибыли бара. Следи за маржой по каждому крану: позиции с себестоимостью выше 35% лучше заменить или поднять в цене. Своё пиво из пивоварни на кране даст самую высокую маржу."]);
   return A;
 }
+// ---- Bills queue: unpaid invoices ranked by importance; stored as settings/bill-<id> docs ----
+let bills = [], billsCol = null, billForm = false, billPart = null;
+const PRIO = {1:"Срочно",2:"Важно",3:"Подождёт"};
+const billLeft = b => Math.max(0, Math.round(((+b.amount||0) - (b.paid||[]).reduce((s,p)=>s+(+p.a||0),0))*100)/100);
+const todayKey = () => { const t=new Date(); return dKey(t.getFullYear(),t.getMonth(),t.getDate()); };
+function billDays(b){ if(!b.due) return null; const [Y,M,D]=b.due.split("-").map(Number); const t=new Date(); t.setHours(0,0,0,0); return Math.round((new Date(Y,M-1,D)-t)/86400000); }
+function billRank(list){ return list.slice().sort((a,b)=>{ const oa=(billDays(a)??99)<0, ob=(billDays(b)??99)<0;
+  return ((+a.prio||2)-(+b.prio||2)) || (ob-oa) || ((billDays(a)??999)-(billDays(b)??999)) || (billLeft(b)-billLeft(a)); }); }
+function billSave(b){ const {id,...d}=b; if(billsCol) return billsCol.doc(id).set(d); bills=bills.filter(x=>x.id!==id).concat([b]); try{ localStorage.setItem("traty-bills",JSON.stringify(bills)); }catch(e){} render(); return Promise.resolve(); }
+function billDel(id){ if(billsCol) return billsCol.doc(id).delete(); bills=bills.filter(x=>x.id!==id); try{ localStorage.setItem("traty-bills",JSON.stringify(bills)); }catch(e){} render(); return Promise.resolve(); }
+try{ const l=JSON.parse(localStorage.getItem("traty-bills")||"[]"); if(Array.isArray(l)) bills=l; }catch(e){}
+// bills that are not part of Poster cost count as an expense of their month in the bar P&L
+const billsExpense = (y,m) => bills.filter(b=>!b.inCost && (b.month||"")===mKey(y,m));
+function billsCard(){
+  const open=billRank(bills.filter(b=>billLeft(b)>0)), done=bills.filter(b=>billLeft(b)<=0).sort((a,b)=>(b.paidAt||0)-(a.paidAt||0)).slice(0,10);
+  const left=open.reduce((s,b)=>s+billLeft(b),0), over=open.filter(b=>(billDays(b)??1)<0).length;
+  const fixDebtAll=barFix.items.reduce((s,it)=>s+Math.max(0,fixDebt(it)),0);
+  let h=`<div class="card"><h2>Очередь на оплату</h2>
+  <div class="kpis" style="margin-bottom:10px"><div class="kpi"><div class="l">Счета</div><div class="v">${esc(money(left,0))}</div><div class="l" style="margin-top:2px">${open.length} шт.${over?` · просрочено ${over}`:""}</div></div><div class="kpi"><div class="l">Постоянные</div><div class="v">${esc(money(fixDebtAll,0))}</div></div><div class="kpi"><div class="l">Все долги</div><div class="v" style="color:var(--accent)">${esc(money(left+fixDebtAll,0))}</div></div></div>`;
+  if(!open.length) h+=`<p class="note" style="margin:0 0 8px">Неоплаченных счетов нет.</p>`;
+  else h+=`<div class="tops fixlist">`+open.map((b,i)=>{ const d=billDays(b); const due = d==null ? "без срока" : d<0 ? `просрочен на ${-d} дн.` : d===0 ? "сегодня" : `до ${+b.due.slice(8)} ${MONTHS_G[+b.due.slice(5,7)-1]}`;
+    const paid=(+b.amount||0)-billLeft(b);
+    return `<div style="align-items:flex-start;flex-wrap:wrap"><span><b>${i+1}. ${esc(b.title||"Без названия")}</b><small class="note" style="display:block"><button type="button" class="chip" data-billprio="${esc(b.id)}" style="padding:1px 8px;font-size:11px;${+b.prio===1?"border-color:var(--accent);color:var(--accent);font-weight:700":""}">${PRIO[+b.prio||2]}</button> ${esc(due)}${b.inCost?" · уже в себестоимости":b.cat?" · "+esc(b.cat):""}${paid>0?` · оплачено ${esc(money(paid,0))} из ${esc(money(b.amount,0))}`:""}${b.note?" · "+esc(b.note):""}</small></span>
+      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><b>${esc(money(billLeft(b),0))}</b><span style="display:flex;gap:4px"><button type="button" class="chip" data-billpart="${esc(b.id)}" style="padding:2px 8px;font-size:12px">Часть</button><button type="button" class="chip" data-billpay="${esc(b.id)}" style="padding:2px 8px;font-size:12px;border-color:var(--accent);color:var(--accent);font-weight:700">Оплачено</button></span></span>
+      ${billPart===b.id?`<div class="fxrates" style="width:100%;margin-top:6px"><label>Оплатил сейчас <input id="billPartIn" inputmode="decimal" placeholder="${esc(String(billLeft(b)))}"> ₾</label> <button type="button" class="chip" id="billPartGo">Записать</button></div>`:""}</div>`; }).join("")+`</div>`;
+  const opts=barCats.filter(c=>c.kind!=="in").map(c=>`<option>${esc(c.name)}</option>`).join("");
+  h+=`<details id="billDet" style="margin-top:10px"${billForm?" open":""}><summary style="cursor:pointer;font-weight:700">+ Добавить счёт</summary>
+  <div class="fx" style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
+    <input class="fxname" id="bTitle" placeholder="Что оплатить: поставщик, счёт" style="width:100%">
+    <div class="fxline"><input class="fxamt" id="bAmt" inputmode="decimal" placeholder="сумма"><span class="note">₾</span></div>
+    <label class="note">Оплатить до <input type="date" id="bDue" style="font:inherit"></label>
+    <label class="note">Важность <select id="bPrio" style="font:inherit"><option value="1">Срочно</option><option value="2" selected>Важно</option><option value="3">Подождёт</option></select></label>
+    <label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="bInCost" checked> уже в себестоимости Poster (закупка товара), в расходы второй раз не идёт</label>
+    <label class="note" id="bCatL" hidden>Статья расхода <select id="bCat" style="font:inherit">${opts}</select></label>
+    <input class="fxname" id="bNote" placeholder="Комментарий, можно не писать" style="width:100%">
+    <button type="button" class="btn" id="bAdd">Добавить в очередь</button></div></details>`;
+  if(done.length) h+=`<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Оплаченные (${done.length})</summary><div class="tops" style="margin-top:6px">`+done.map(b=>`<div><span>${esc(b.title)}<small class="note" style="display:block">${b.paidAt?(()=>{const d=new Date(b.paidAt);return "оплачено "+d.getDate()+" "+MONTHS_G[d.getMonth()];})():""}</small></span><span style="display:flex;gap:8px;align-items:center"><b>${esc(money(b.amount,0))}</b><button type="button" class="fxdel" data-billdel="${esc(b.id)}" aria-label="Удалить">×</button></span></div>`).join("")+`</div></details>`;
+  h+=`<p class="note" style="margin:8px 0 0">Порядок: сначала срочные, внутри — просроченные и с ближайшим сроком. Счета за товар уже сидят в себестоимости из Poster, поэтому их оплата только гасит долг. Счёт без галочки «в себестоимости» попадает в расходы месяца, когда его добавили.</p></div>`;
+  return h;
+}
+$("view").addEventListener("toggle", e=>{ if(e.target.id==="billDet") billForm=e.target.open; }, true);
+$("view").addEventListener("change", e=>{ if(e.target.id==="bInCost"){ $("bCatL").hidden=e.target.checked; } });
+$("view").addEventListener("click", async e=>{
+  if(tab!=="bar") return; const t=e.target;
+  const pr=t.closest("[data-billprio]"); if(pr){ const b=bills.find(x=>x.id===pr.dataset.billprio); if(b){ b.prio=((+b.prio||2)%3)+1; await billSave({...b}); } return; }
+  const pt=t.closest("[data-billpart]"); if(pt){ billPart = billPart===pt.dataset.billpart ? null : pt.dataset.billpart; renderBar(); const i=$("billPartIn"); if(i) i.focus(); return; }
+  if(t.id==="billPartGo"){ const b=bills.find(x=>x.id===billPart); const v=parseFloat(($("billPartIn").value||"").replace(",",".")); if(!b||!(v>0)) return;
+    const nb={...b, paid:[...(b.paid||[]),{a:Math.min(v,billLeft(b)),ts:Date.now()}]}; if(billLeft(nb)<=0) nb.paidAt=Date.now(); billPart=null; await billSave(nb); flash(`Записал оплату ${money(v,0)}`); return; }
+  const pp=t.closest("[data-billpay]"); if(pp){ if(!pp.classList.contains("armed")){ pp.classList.add("armed"); pp.textContent="Точно?"; return; }
+    const b=bills.find(x=>x.id===pp.dataset.billpay); if(!b) return; await billSave({...b, paid:[...(b.paid||[]),{a:billLeft(b),ts:Date.now()}], paidAt:Date.now()}); flash(`Оплачено: ${b.title}`); return; }
+  const dl=t.closest("[data-billdel]"); if(dl){ if(!dl.classList.contains("armed")){ dl.classList.add("armed"); dl.textContent="Удалить?"; return; } await billDel(dl.dataset.billdel); return; }
+  if(t.id==="bAdd"){ const title=$("bTitle").value.trim(), amt=parseFloat(($("bAmt").value||"").replace(",",".")); if(!title||!(amt>0)){ flash("Впиши, что оплатить, и сумму."); return; }
+    const inCost=$("bInCost").checked; const t0=new Date();
+    const b={id:"bill-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), kind:"bill", title, amount:Math.round(amt*100)/100, due:$("bDue").value||null, prio:+$("bPrio").value||2, inCost, cat:inCost?null:$("bCat").value, month:mKey(t0.getFullYear(),t0.getMonth()), note:$("bNote").value.trim(), paid:[], createdAt:Date.now()};
+    billForm=false; await billSave(b); flash(`В очереди: ${title} · ${money(b.amount,0)}`); return; }
+});
 ensureFixCats();
 function renderBar(){
   const y=viewY, m=viewM, C=barCalc(y,m), {mon,lines,inc,out,profit,tot}=C;
@@ -1057,6 +1116,7 @@ function renderBar(){
     <div class="kpi"><div class="l">Расходы</div><div class="v" id="bOut">${esc(money(out,0))}</div></div>
     <div class="kpi"><div class="l">${profit>=0?"Прибыль":"Убыток"}</div><div class="v" id="bProf" style="color:${profit>=0?"var(--c-grocery)":"var(--danger)"}">${esc(money(Math.abs(profit),0))}</div><div class="l" id="bUsd" style="margin-top:2px">${profit<0?"−":""}$${Math.round(Math.abs(profit)/barRate(mon)).toLocaleString("ru-RU")}</div></div></div>
   <p class="note" style="margin:0">Траты бара записываются в калькуляторе сверху: переключи на «Бар SMA» или смахни его в сторону.</p>
+  ${billsCard()}
   ${renderBarFixCard(y,m)}
   <div class="card"><h2>Итоги месяца</h2><p class="note" style="margin:-4px 0 8px">Сюда вписываешь главные цифры по итогу месяца. Траты из калькулятора сами добавляются к строке своей категории.${(()=>{const t=new Date();return t.getFullYear()===y&&t.getMonth()===m?" Месяц ещё идёт: выручка из Poster и постоянные расходы посчитаны по сегодняшний день.":(pRevenue(y,m)?" Если выручку не вписать, она берётся из Poster.":"")})()}</p>
   <div class="fxrates" style="margin-bottom:8px"><label>Курс $ на день ввода: 1 $ =<input id="barRateIn" inputmode="decimal" value="${esc(String(barRate(mon)).replace(".",","))}"> ₾</label></div><div class="fx">`;
