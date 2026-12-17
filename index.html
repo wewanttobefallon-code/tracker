@@ -285,7 +285,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 /* ---------- GitHub-backed store: same API shape the page already uses (collection/doc/set/update/delete/onSnapshot).
    All data lives in one JSON file in a private repo. Every doc carries _u (last change time); deletes leave tombstones,
    so two phones writing at once merge instead of overwriting each other. ---------- */
-const APP_VER = "15.12 20:25";
+const APP_VER = "17.12 09:56";
 (function(){ const b=()=>document.getElementById("upd");
   const reload=()=>{ location.replace(location.pathname+"?v="+Date.now()); };
   const set=(fresh)=>{ const el=b(); if(!el) return; el.textContent = fresh ? "Обновить ↻" : "↻ "+APP_VER; el.style.color = fresh ? "var(--accent)" : ""; el.style.fontWeight = fresh ? "800" : ""; };
@@ -373,6 +373,7 @@ const GHDB = (function(){
   return {
     db, sync,
     configured:()=>!!cfg, cfg:()=>cfg,
+    async readFile(path){ if(!cfg) return null; const r=await fetch("https://api.github.com/repos/"+cfg.owner+"/"+cfg.repo+"/contents/"+path+"?t="+Date.now(),{headers:{"Authorization":"Bearer "+cfg.token,"Accept":"application/vnd.github+json"},cache:"no-store"}); if(!r.ok) return null; const j=await r.json(); return JSON.parse(b64dec(j.content)); },
     async connect(owner,repo,token){
       const old=cfg; cfg={owner:owner.trim(),repo:repo.trim(),token:token.trim()};
       const r=await api("?t="+Date.now());
@@ -472,7 +473,7 @@ async function boot(){
   col.onSnapshot(snap=>{
     setItems(snap.docs.map(d=>Object.assign({id:d.id}, d.data())));
   });
-  if(GHDB.configured()) GHDB.sync(); else { $("sync").textContent="Только на этом устройстве"; openSetup(); }
+  if(GHDB.configured()){ GHDB.sync(); setTimeout(()=>loadPoster(true), 1500); } else { $("sync").textContent="Только на этом устройстве"; openSetup(); }
 }
 async function addItem(x){
   if(mode==="db"){ await col.doc().set(x); }
@@ -820,13 +821,13 @@ const barInMonth = (y,m) => barItems.filter(i=>{ const d=new Date(i.ts); return 
 const smaPersonal = (y,m) => inMonth(y,m).filter(i=>i.cat==="smafix"||i.cat==="smaup");
 function barCalc(y,m){
   const mon=barMonth(y,m), daily=barInMonth(y,m), pers=smaPersonal(y,m), bc=BCAT();
-  const act=fixActive(y,m), fx=fixByName(); const auto={}; if(act) barFix.items.forEach(it=>{ auto[it.group]=(auto[it.group]||0)+fixDue(it,y,m); });
+  const act=fixActive(y,m), fx=fixByName(); const auto={}; { const pr=pRevenue(y,m); if(pr){ auto["Выручка"]=pr; const pm=pMonth(y,m); auto["Закупка (себестоимость)"]=Math.max(0, pr-(+pm.analytics.counters.profit||0)); } } if(act){ const t=new Date(), cur=t.getFullYear()===y&&t.getMonth()===m; barFix.items.forEach(it=>{ auto[it.group]=(auto[it.group]||0)+(cur?fixDueSoFar(it,y,m):fixDue(it,y,m)); }); }
   const recBy={}; daily.forEach(i=>{ if(act && fx[i.cat]) return; recBy[i.cat]=(recBy[i.cat]||0)+i.amount; });
   pers.forEach(i=>{ const k=i.cat==="smafix"?"Ремонт в баре":"Апгрейд бара"; recBy[k]=(recBy[k]||0)+i.amount; });
   const lines=mon.lines.map((l,ix)=>({...l, ix, rec:recBy[l.name]||0, auto:auto[l.name]||0}));
   const named=new Set(mon.lines.map(l=>l.name));
   Object.keys(recBy).filter(k=>!named.has(k)).forEach(k=>lines.push({name:k, type:(bc[k]&&bc[k].kind==="in")?"in":"out", amount:0, rec:recBy[k], auto:auto[k]||0, extra:true}));
-  Object.keys(auto).filter(k=>!named.has(k)&&!recBy[k]&&auto[k]>0).forEach(k=>lines.push({name:k,type:"out",amount:0,rec:0,auto:auto[k],extra:true}));
+  Object.keys(auto).filter(k=>!named.has(k)&&!recBy[k]&&auto[k]>0).forEach(k=>lines.push({name:k,type:k==="Выручка"?"in":"out",amount:0,rec:0,auto:auto[k],extra:true}));
   const tot=l=>((+l.amount||0) || (l.auto||0))+l.rec;
   const inc=lines.filter(l=>l.type==="in").reduce((s,l)=>s+tot(l),0), out=lines.filter(l=>l.type!=="in").reduce((s,l)=>s+tot(l),0);
   return {mon,daily,pers,lines,inc,out,profit:inc-out,tot};
@@ -982,9 +983,54 @@ function barReview(C,y,m){
   if(g.tax) A.push(["Налоги "+f(pc(g.tax))+" выручки", "НДС платится с разницы между продажами и закупками с НДС. Каждая закупка без счёта-фактуры с НДС увеличивает налог на 18/118 её суммы. Проверь, что все поставщики дают НДС-фактуры."]);
   if(g.capex) A.push(["Апгрейд "+money(g.capex,0)+" учитывай отдельно", "Вложения в оборудование не текущий расход. Без них операционная прибыль "+f(pc(opProfit))+", это честнее показывает, как работает бар."]);
   if(pc(C.profit)<10) A.push(["Чистая прибыль "+f(pc(C.profit)), "Для бара ориентир 10–15%. Самые быстрые шаги обычно в таком порядке: себестоимость, затем смены в слабые дни, затем средний чек (апсейл закусок к пиву, пинта вместо 0,33, сеты)."]);
-  A.push(["Что ещё стоит записывать", "Выручку по дням (будет видно слабые дни), выручку кухни отдельно, число чеков и средний чек. С этими цифрами советы станут точнее."]);
+  A.push(...posterAdvice(y,m,C));
+  if(!pMonth(y,m)) A.push(["Что ещё стоит записывать", "Выручку по дням (будет видно слабые дни), выручку кухни отдельно, число чеков и средний чек. С этими цифрами советы станут точнее."]);
   h+=`<h4 style="margin:14px 0 4px">Что можно сделать лучше</h4>`+A.map(([t,d])=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><b style="font-size:14px">${esc(t)}</b><p class="note" style="margin:4px 0 0">${esc(d)}</p></div>`).join("")+`</div>`;
   return h;
+}
+// ---- Poster POS data (poster.json, written by a GitHub Action in the data repo) ----
+let poster = null; try{ poster = JSON.parse(localStorage.getItem("traty-poster")||"null"); }catch(e){}
+let posterAt = 0;
+async function loadPoster(force){
+  if(!GHDB.configured() || (!force && Date.now()-posterAt < 5*60*1000)) return; posterAt = Date.now();
+  try{ const d = await GHDB.readFile("poster.json"); if(d && d.months){ poster = d; try{ localStorage.setItem("traty-poster", JSON.stringify(d)); }catch(e){} if(tab==="bar") render(); } }catch(e){}
+}
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) loadPoster(); });
+const pMonth = (y,m) => { const p = poster && poster.months && poster.months[mKey(y,m)]; return p && p.analytics && p.analytics.counters ? p : null; };
+const pRevenue = (y,m) => { const p=pMonth(y,m); return p ? +p.analytics.counters.revenue||0 : 0; };
+function posterCard(y,m,C){
+  const p=pMonth(y,m); if(!p) return poster ? "" : "";
+  const c=p.analytics.counters, rev=+c.revenue||0, prof=+c.profit||0, cost=rev-prof, n=+c.transactions||0;
+  const cats=(Array.isArray(p.categories)?p.categories:[]).map(x=>({name:(x.category_name||"").trim(), rev:(+x.revenue||0)/100, prof:(+x.profit||0)/100, cnt:+x.count||0})).filter(x=>x.rev>0).sort((a,b)=>b.rev-a.rev);
+  const upd = poster.updated ? new Date(poster.updated) : null;
+  let h=`<div class="card"><h2>Poster · ${esc(MONTHS[m])}</h2><p class="note" style="margin:-4px 0 8px">Данные из кассы${p.to?` по ${+p.to.slice(6)} ${MONTHS_G[+p.to.slice(4,6)-1]}`:""}${upd?`, обновлено ${upd.getDate()} ${MONTHS_G[upd.getMonth()]} в ${pad(upd.getHours())}:${pad(upd.getMinutes())}`:""}. Обновляется каждые 3 часа.</p>
+  <div class="kpis"><div class="kpi"><div class="l">Выручка</div><div class="v">${esc(money(rev,0))}</div></div><div class="kpi"><div class="l">Чеков</div><div class="v">${n.toLocaleString("ru-RU")}</div></div><div class="kpi"><div class="l">Средний чек</div><div class="v">${esc(money(+c.average_receipt||0,1))}</div></div></div>
+  <div class="tops" style="margin-top:10px"><div><span>Себестоимость по техкартам</span><b>${esc(money(cost,0))} · ${rev?Math.round(cost/rev*100):0}%</b></div>`;
+  const buy=C.lines.filter(l=>l.name==="Закупка (себестоимость)").reduce((s,l)=>s+(+l.amount||0)+l.rec,0);
+  if(buy>0){ const gap=buy-cost; h+=`<div><span>Закупка по твоим записям</span><b>${esc(money(buy,0))} · ${rev?Math.round(buy/rev*100):0}%</b></div>
+    <div><span>${gap>=0?"Разница: потери, списания, угощения":"Закупили меньше, чем продали по техкартам"}<small class="note" style="display:block">${gap>=0?"нормой считается до 2–3% выручки":"скорее всего, часть закупки была в прошлом месяце или техкарты завышены"}</small></span><b style="color:var(--accent)">${esc(money(Math.abs(gap),0))} · ${rev?(Math.abs(gap)/rev*100).toFixed(1).replace(".",","):0}%</b></div>`; }
+  h+=`</div>`;
+  if(cats.length){ const mx=cats[0].rev; h+=`<h4 style="margin:14px 0 4px">Продажи по категориям</h4><div class="hb">`+cats.map(x=>`<div class="hrow"><span class="name">${esc(x.name)}<small class="note" style="display:block;font-weight:400">маржа ${x.rev?Math.round(x.prof/x.rev*100):0}% · себестоимость ${x.rev?Math.round((x.rev-x.prof)/x.rev*100):0}%</small></span><span class="val">${esc(money(x.rev,0))}<small>${rev?Math.round(x.rev/rev*100):0}%</small></span><div class="track"><div class="fill" style="width:${(x.rev/mx*100).toFixed(1)}%;background:var(--accent)"></div></div></div>`).join("")+`</div>`; }
+  const wdTot=(p.analytics.data_weekday||[]).map(Number);
+  if(wdTot.length===7 && p.from){ const from=new Date(+p.from.slice(0,4),+p.from.slice(4,6)-1,+p.from.slice(6)), to=new Date(+p.to.slice(0,4),+p.to.slice(4,6)-1,+p.to.slice(6)); const cnt=[0,0,0,0,0,0,0];
+    for(let d=new Date(from); d<=to; d.setDate(d.getDate()+1)) cnt[d.getDay()]++;
+    const avg=wdTot.map((v,i)=>cnt[i]?v/cnt[i]:0), order=[1,2,3,4,5,6,0], mx=Math.max(...avg)||1;
+    h+=`<h4 style="margin:14px 0 4px">Выручка по дням недели, в среднем за день</h4><div class="vbars">`+order.map(k=>`<div class="vb" data-tip="${esc(WD_FULL[k]+": в среднем "+money(avg[k],0)+" · всего "+money(wdTot[k],0))}"><span class="num">${avg[k]?Math.round(avg[k]):""}</span><span class="col" style="height:${(avg[k]/mx*82).toFixed(1)}%;background:${k===0||k===6?"var(--weekend)":"var(--accent)"}"></span></div>`).join("")+`</div><div class="vlabels">`+order.map(k=>`<span class="${k===0||k===6?"we":""}">${WD[k]}</span>`).join("")+`</div>`; }
+  h+=`</div>`; return h;
+}
+function posterAdvice(y,m,C){
+  const p=pMonth(y,m); if(!p) return [];
+  const A=[], c=p.analytics.counters, rev=+c.revenue||0, cost=rev-(+c.profit||0);
+  const buy=C.lines.filter(l=>l.name==="Закупка (себестоимость)").reduce((s,l)=>s+(+l.amount||0)+l.rec,0);
+  if(buy>0 && rev>0){ const gap=buy-cost; if(gap/rev>0.03) A.push(["Закупка больше себестоимости по техкартам на "+money(gap,0), `По кассе продано товара на ${money(cost,0)} себестоимости, а закуплено на ${money(buy,0)}. Разница ${(gap/rev*100).toFixed(1).replace(".",",")}% выручки уходит в потери, списания, угощения или неточные техкарты. В хорошо управляемом баре это 2–3%. Помогает еженедельная инвентаризация по ключевым позициям (кеги, крепкий алкоголь) и сверка остатков в Poster с реальными.`]); }
+  const cats=(Array.isArray(p.categories)?p.categories:[]).map(x=>({name:(x.category_name||"").trim(), rev:(+x.revenue||0)/100, prof:(+x.profit||0)/100})).filter(x=>x.rev>0);
+  const k=cats.find(x=>/kitchen|кухн/i.test(x.name)); const kLab=C.lines.filter(l=>l.name==="ЗП кухня").reduce((s,l)=>s+C.tot(l),0);
+  if(k && kLab>0){ const kc=k.rev-k.prof, res=k.prof-kLab; A.push([`Кухня: ${money(k.rev,0)} выручки, ${res>=0?"окупается":"в минусе"} на ${money(Math.abs(res),0)}`, `Себестоимость кухни ${Math.round(kc/k.rev*100)}%, зарплаты кухни ${money(kLab,0)}. ${res<0?"Сама по себе кухня не окупает поваров. Это нормально, если она держит гостей дольше и они больше пьют, но стоит проверить: сократить меню до 6–8 позиций с себестоимостью до 30%, поставить закуски к пиву в каждый заказ, подумать о сменах кухни в слабые дни.":"Кухня зарабатывает больше, чем стоит. Стоит продвигать сеты пиво плюс закуска."}`]); }
+  const wd=(p.analytics.data_weekday||[]).map(Number); if(wd.length===7){ const names=["воскресенье","понедельник","вторник","среду","четверг","пятницу","субботу"]; const lo=[1,2,3,4].reduce((a,b)=>wd[a]<=wd[b]?a:b), hi=wd.indexOf(Math.max(...wd));
+    const nom=["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"];
+    A.push(["Самый слабый будний день: "+nom[lo], `Больше всего выручки приходится на ${names[hi]}. В слабый день в мире работают события с поводом: квиз, дегустация новой варки, счастливые часы на кранах, скидка для своих. Цель — поднять слабый день хотя бы до среднего, это обычно +5–8% к месячной выручке.`]); }
+  const tp=cats.find(x=>/tap/i.test(x.name)); if(tp && rev) A.push([`Краны: ${Math.round(tp.rev/rev*100)}% выручки, маржа ${Math.round(tp.prof/tp.rev*100)}%`, "Разливное пиво — главный источник прибыли бара. Следи за маржой по каждому крану: позиции с себестоимостью выше 35% лучше заменить или поднять в цене. Своё пиво из пивоварни на кране даст самую высокую маржу."]);
+  return A;
 }
 ensureFixCats();
 function renderBar(){
@@ -997,9 +1043,9 @@ function renderBar(){
     <div class="kpi"><div class="l">${profit>=0?"Прибыль":"Убыток"}</div><div class="v" id="bProf" style="color:${profit>=0?"var(--c-grocery)":"var(--danger)"}">${esc(money(Math.abs(profit),0))}</div><div class="l" id="bUsd" style="margin-top:2px">${profit<0?"−":""}$${Math.round(Math.abs(profit)/barRate(mon)).toLocaleString("ru-RU")}</div></div></div>
   <p class="note" style="margin:0">Траты бара записываются в калькуляторе сверху: переключи на «Бар SMA» или смахни его в сторону.</p>
   ${renderBarFixCard(y,m)}
-  <div class="card"><h2>Итоги месяца</h2><p class="note" style="margin:-4px 0 8px">Сюда вписываешь главные цифры по итогу месяца. Траты из калькулятора сами добавляются к строке своей категории.</p>
+  <div class="card"><h2>Итоги месяца</h2><p class="note" style="margin:-4px 0 8px">Сюда вписываешь главные цифры по итогу месяца. Траты из калькулятора сами добавляются к строке своей категории.${(()=>{const t=new Date();return t.getFullYear()===y&&t.getMonth()===m?" Месяц ещё идёт: выручка из Poster и постоянные расходы посчитаны по сегодняшний день.":(pRevenue(y,m)?" Если выручку не вписать, она берётся из Poster.":"")})()}</p>
   <div class="fxrates" style="margin-bottom:8px"><label>Курс $ на день ввода: 1 $ =<input id="barRateIn" inputmode="decimal" value="${esc(String(barRate(mon)).replace(".",","))}"> ₾</label></div><div class="fx">`;
-  lines.forEach(l=>{ const recTxt = (l.auto&&!(+l.amount)?`${money(l.auto,0)} по графику · `:"") + (l.rec ? `+ ${money(l.rec,2)} из записей · ` : "");
+  lines.forEach(l=>{ const recTxt = (l.auto&&!(+l.amount)?`${money(l.auto,0)} ${(l.name==="Выручка"||l.name==="Закупка (себестоимость)")?(l.name==="Выручка"?"из Poster":"по техкартам Poster"):"по графику"} · `:"") + (l.rec ? `+ ${money(l.rec,2)} из записей · ` : "");
     if(l.extra){ h+=`<div class="fxrow"><span class="fxname">${esc(l.name)}</span><span></span><span class="fxgel">${esc(recTxt)}<span data-brun-x="${esc(l.name)}"></span></span></div>`; return; }
     h+=`<div class="fxrow" data-bix="${l.ix}">
       <input class="fxname" data-bf="name" value="${esc(l.name)}" aria-label="Название">
@@ -1024,6 +1070,7 @@ function renderBar(){
   if(all.length) h+=`<div class="card"><h2>Записи бара за ${esc(MONTHS[m])}</h2><div class="tops">`+all.map(i=>{ const d=new Date(i.ts); return `<div><span>${d.getDate()} ${MONTHS_G[d.getMonth()]} · ${esc(i.note)} <small>${esc(i.src==="me"?CAT[i.cat].name:i.cat+(isBarUtil(i.cat)&&UTIL_NAME[utilSubOf(i)]?" · "+UTIL_NAME[utilSubOf(i)]:""))}${i.comment?" · "+esc(i.comment):""}</small></span><span style="display:flex;gap:8px;align-items:center"><b>${esc(money(i.amount,2))}</b>${i.src==="bar"?`<button type="button" class="fxdel" data-bidel="${esc(i.id)}" aria-label="Удалить">×</button>`:""}</span></div>`; }).join("")+`</div></div>`;
   const ms=[]; for(let k=5;k>=0;k--){ let yy=y, mm=m-k; while(mm<0){mm+=12;yy--;} const c=barCalc(yy,mm); ms.push({yy,mm,p:c.profit,has:!!barMonths[mKey(yy,mm)]||c.out>0,r:barRate(barMonths[mKey(yy,mm)])}); }
   if(ms.filter(x=>x.has).length>1) h+=`<div class="card"><h2>Прибыль по месяцам</h2><div class="tops">`+ms.filter(x=>x.has).map(x=>`<div><span>${cap(MONTHS[x.mm])}</span><b style="color:${x.p>=0?"var(--c-grocery)":"var(--danger)"}">${x.p>=0?"+":"−"}${esc(money(Math.abs(x.p),0))} · $${Math.round(Math.abs(x.p)/x.r).toLocaleString("ru-RU")}</b></div>`).join("")+`</div></div>`;
+  h+=posterCard(y,m,C);
   h+=barReview(C,y,m);
   h+=`</div>`;
   $("view").innerHTML=h; barRun();
