@@ -285,7 +285,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 /* ---------- GitHub-backed store: same API shape the page already uses (collection/doc/set/update/delete/onSnapshot).
    All data lives in one JSON file in a private repo. Every doc carries _u (last change time); deletes leave tombstones,
    so two phones writing at once merge instead of overwriting each other. ---------- */
-const APP_VER = "17.12 10:29";
+const APP_VER = "17.12 10:32";
 (function(){ const b=()=>document.getElementById("upd");
   const reload=()=>{ location.replace(location.pathname+"?v="+Date.now()); };
   const set=(fresh)=>{ const el=b(); if(!el) return; el.textContent = fresh ? "Обновить ↻" : "↻ "+APP_VER; el.style.color = fresh ? "var(--accent)" : ""; el.style.fontWeight = fresh ? "800" : ""; };
@@ -1073,7 +1073,7 @@ function taxPaySave(){ const snap=JSON.parse(JSON.stringify(taxPay)); if(taxPayR
 function taxBills(){ const out=[]; Object.keys(barMonths).sort().forEach(k=>{ const [Y,M]=k.split("-").map(Number); const nx=new Date(Y,M-1,15), pm=(M+10)%12;
   (barMonths[k].lines||[]).forEach(l=>{ if(!TAX_NAMES.includes(l.name) || !(+l.amount>0)) return; const id=`tax|${k}|${l.name}`;
     const paid=taxPay.pays[id]||[]; const left=(+l.amount)-paid.reduce((s,p)=>s+(+p.a||0),0);
-    out.push({id, virtual:true, title:`${l.name==="1%"?"Налог 1%":l.name} за ${MONTHS[pm]}`, amount:+l.amount, due:dKey(nx.getFullYear(),nx.getMonth(),15), prio:taxPay.prio[id]||1, inCost:false, tax:true, paid, paidAt:left<=0.004?(paid[paid.length-1]||{}).ts:null}); }); });
+    out.push({id, virtual:true, title:`${l.name==="1%"?"Налог 1%":l.name} · налоги за прошлый месяц`, amount:+l.amount, due:dKey(nx.getFullYear(),nx.getMonth(),15), prio:taxPay.prio[id]||1, inCost:false, tax:true, paid, paidAt:left<=0.004?(paid[paid.length-1]||{}).ts:null}); }); });
   return out; }
 const allBills = () => bills.concat(taxBills());
 const billsExpense = (y,m) => bills.filter(b=>!b.inCost && (b.month||"")===mKey(y,m));
