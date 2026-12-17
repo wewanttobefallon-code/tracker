@@ -213,6 +213,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
     <button type="button" class="sync" id="upd" style="border:0;background:none;padding:2px 0;cursor:pointer;white-space:nowrap;font-size:11px;opacity:.8" aria-label="Обновить страницу">↻</button></div>
   </header>
 
+  <div id="remind" hidden style="margin:0 0 10px;padding:10px 14px;border-radius:14px;background:var(--soft);color:var(--ink);font-size:14px;display:flex;justify-content:space-between;gap:10px;align-items:center"></div>
   <section class="entry" id="entry" aria-label="Новая трата">
     <div class="modesw" role="group" aria-label="Калькулятор"><button type="button" id="mMe" aria-pressed="true">Личное</button><button type="button" id="mBar" aria-pressed="false">Бар SMA</button></div>
     <div class="amt" id="amtBox" aria-label="Сумма: проведи вверх или вниз, чтобы изменить">
@@ -285,7 +286,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 /* ---------- GitHub-backed store: same API shape the page already uses (collection/doc/set/update/delete/onSnapshot).
    All data lives in one JSON file in a private repo. Every doc carries _u (last change time); deletes leave tombstones,
    so two phones writing at once merge instead of overwriting each other. ---------- */
-const APP_VER = "17.12 15:46";
+const APP_VER = "17.12 15:47";
 (function(){ const b=()=>document.getElementById("upd");
   const reload=()=>{ location.replace(location.pathname+"?v="+Date.now()); };
   const set=(fresh)=>{ const el=b(); if(!el) return; el.textContent = fresh ? "Обновить ↻" : "↻ "+APP_VER; el.style.color = fresh ? "var(--accent)" : ""; el.style.fontWeight = fresh ? "800" : ""; };
@@ -709,6 +710,19 @@ function offParse(str){ const out=[]; let lastY=new Date().getFullYear();
     const pd=t=>{ const m=t.match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?$/); if(!m) return null; let Y=m[3]?(+m[3]<100?2000+(+m[3]):+m[3]):lastY; lastY=Y; return `${Y}-${pad(+m[2])}-${pad(+m[1])}`; };
     const a=pd(ds[0]), b=pd(ds[ds.length-1]); if(a&&b) out.push(a<=b?[a,b]:[b,a]); });
   return out; }
+// Thursday therapy reminder: session time is set in the therapist's zone (Europe/Berlin), shown in local time
+function zonedToDate(y,m,d,h,mi,tz){ const t=Date.UTC(y,m,d,h,mi);
+  try{ const ps=new Intl.DateTimeFormat("en-US",{timeZone:tz,hour12:false,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}).formatToParts(new Date(t));
+    const g=k=>+ps.find(p=>p.type===k).value; const asUTC=Date.UTC(g("year"),g("month")-1,g("day"),g("hour")%24,g("minute")); return new Date(t-(asUTC-t)); }catch(e){ return new Date(t-3600000); } }
+function renderRemind(){ const el=document.getElementById("remind"); if(!el) return;
+  const it=(fixed.items||[]).find(i=>i.id==="psy"||/терапевт|терапи/i.test(i.name||"")); const now=new Date();
+  if(!it || it.per!=="week" || now.getDay()!==(it.wd??4) || isOff(it,now.getFullYear(),now.getMonth(),now.getDate())){ el.hidden=true; return; }
+  const [hh,mm]=(it.time||"11:30").split(":").map(Number); const at=zonedToDate(now.getFullYear(),now.getMonth(),now.getDate(),hh,mm,it.tz||"Europe/Berlin");
+  const diff=at-now, local=`${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  if(diff < -60*60000){ el.hidden=true; return; }
+  const left = diff<=0 ? "идёт сейчас" : (()=>{ const mins=Math.ceil(diff/60000), h=Math.floor(mins/60), m2=mins%60; return "через "+(h?h+" ч ":"")+(m2||!h?m2+" мин":""); })();
+  el.innerHTML=`<span>🧠 Сегодня терапия в <b>${local}</b> <small class="note">(${pad(hh)}:${pad(mm)} по Берлину)</small></span><b style="color:var(--accent);white-space:nowrap">${left}</b>`; el.hidden=false; el.style.display="flex"; }
+setInterval(renderRemind, 30000); document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) renderRemind(); });
 const fixedFor = (it,y,m) => it.per==="week" ? toGEL(it)*countWdIt(it,y,m) : toGEL(it);
 const fixedMonth = (y,m) => fixed.items.reduce((s,it)=>s+fixedFor(it,y,m),0);
 function loadFixedLocal(){ try{ const f=JSON.parse(localStorage.getItem("traty-fixed")||"null"); if(f&&f.items) fixed=f; }catch(e){} }
@@ -1221,6 +1235,7 @@ $("tabFixed").onclick=()=>{ tab="fixed"; try{localStorage.setItem("traty-tab",ta
 const inMonth = (y,m) => items.filter(i=>{ const d=new Date(i.ts); return d.getFullYear()===y && d.getMonth()===m; });
 
 function render(){
+  try{ renderRemind(); }catch(e){}
   // first load: if the current month is empty, open the latest month that has data
   if(!monthPicked && items.length && !inMonth(viewY,viewM).length){ const d=new Date(items[0].ts); viewY=d.getFullYear(); viewM=d.getMonth(); }
   $("mLabel").textContent = cap(MONTHS[viewM]) + " " + viewY;
