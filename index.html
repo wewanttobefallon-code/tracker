@@ -187,6 +187,18 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 .col2 b,.col2 .tot span:last-child{white-space:nowrap}
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--paper);font-size:12px;padding:6px 9px;border-radius:8px;z-index:50;max-width:220px}
 
+/* yearly bar project: shopping checklist */
+.pjg{padding:12px 14px}.pjh{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:32px}
+.pjrow{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.pjh+.pjrow{margin-top:8px}
+.pjck{width:32px;height:32px;border-radius:50%;border:2px solid var(--accent);background:none;font-weight:800;font-size:16px;line-height:1;padding:0}
+.pjck[aria-pressed="true"]{background:var(--c-grocery);border-color:var(--c-grocery);color:#fff}
+.pjn{border:0;background:none;text-align:left;padding:4px 0;min-width:0;overflow-wrap:anywhere}.pjn small{display:block;color:var(--muted);font-size:12.5px}
+.pjrow.done .pjn b{text-decoration:line-through;color:var(--muted);font-weight:600}
+.pjrow .chip{padding:9px 14px}
+.pjin{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:var(--paper);color:var(--ink);min-width:0}
+.pjsum{white-space:nowrap;color:var(--muted)}.pjsum .pjin{width:78px;text-align:right}
+
 /* edit sheet */
 .scrim{position:fixed;inset:0;background:rgba(10,14,20,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--paper);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:18px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px;max-height:90vh;overflow-y:auto}
@@ -216,6 +228,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
   <div id="remind" hidden style="margin:0 0 10px;padding:10px 14px;border-radius:14px;background:var(--soft);color:var(--ink);font-size:14px;display:flex;justify-content:space-between;gap:10px;align-items:center"></div>
   <section class="entry" id="entry" aria-label="Новая трата">
     <div class="modesw" role="group" aria-label="Калькулятор"><button type="button" id="mMe" aria-pressed="true">Личное</button><button type="button" id="mBar" aria-pressed="false">Бар SMA</button></div>
+    <button type="button" class="chip" id="toProj" style="align-self:center" hidden></button>
     <div class="amt" id="amtBox" aria-label="Сумма: проведи вверх или вниз, чтобы изменить">
       <div class="amtline"><span id="amt" class="zero">0</span><button type="button" class="cur" id="curBtn" aria-label="Валюта: лари. Нажми, чтобы вводить в долларах">₾</button></div>
       <span class="hint" id="amtHint">↕ веди по цифре · ₾ → $ нажми на знак</span>
@@ -243,7 +256,9 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
       <button role="tab" id="tabStats" aria-selected="false">Аналитика</button>
       <button role="tab" id="tabFixed" aria-selected="false">Постоянные</button>
       <button role="tab" id="tabBar" aria-selected="false">Бар</button>
+      <button role="tab" id="tabProj" aria-selected="false" hidden>Новогодний спешал</button>
     </div>
+    <button type="button" class="chip" id="pjBack" hidden>← Калькулятор</button>
     <div class="month">
       <button id="mPrev" aria-label="Предыдущий месяц">‹</button>
       <span id="mLabel"></span>
@@ -286,7 +301,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 /* ---------- GitHub-backed store: same API shape the page already uses (collection/doc/set/update/delete/onSnapshot).
    All data lives in one JSON file in a private repo. Every doc carries _u (last change time); deletes leave tombstones,
    so two phones writing at once merge instead of overwriting each other. ---------- */
-const APP_VER = "17.12 15:47";
+const APP_VER = "26.12 13:45";
 (function(){ const b=()=>document.getElementById("upd");
   const reload=()=>{ location.replace(location.pathname+"?v="+Date.now()); };
   const set=(fresh)=>{ const el=b(); if(!el) return; el.textContent = fresh ? "Обновить ↻" : "↻ "+APP_VER; el.style.color = fresh ? "var(--accent)" : ""; el.style.fontWeight = fresh ? "800" : ""; };
@@ -469,7 +484,7 @@ async function boot(){
   billsCol = db.collection("settings");
   taxPayRef = db.doc("settings/taxpay");
   taxPayRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); if(d&&d.pays){ taxPay=JSON.parse(JSON.stringify(d)); taxPay.prio=taxPay.prio||{}; if(tab==="bar") render(); } } }, ()=>{});
-  billsCol.onSnapshot(s=>{ bills=s.docs.filter(d=>d.id.startsWith("bill-")).map(d=>Object.assign({id:d.id},d.data())); if(tab==="bar") render(); }, ()=>{});
+  billsCol.onSnapshot(s=>{ bills=s.docs.filter(d=>d.id.startsWith("bill-")).map(d=>Object.assign({id:d.id},d.data())); projLoad(s.docs); if(tab==="bar"||tab==="proj") render(); else renderProjLink(); }, ()=>{});
   barFixRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); if(d&&Array.isArray(d.items)){ barFix=JSON.parse(JSON.stringify(d)); ensureFixCats(); if(tab==="bar") render(); } } else if(GHDB.configured()) { /* first run: seed schedule */ } }, ()=>{});
   barCatsRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); if(d&&Array.isArray(d.cats)&&d.cats.length){ barCats=JSON.parse(JSON.stringify(d.cats)); ensureFixCats(); renderEntry(); } } }, ()=>{});
   barCol.onSnapshot(s=>{ barItems=s.docs.map(d=>Object.assign({id:d.id},d.data())); render(); }, ()=>{});
@@ -672,7 +687,7 @@ function setCalc(c, dir){
   document.documentElement.classList.toggle("barmode", c==="bar");
   $("mMe").setAttribute("aria-pressed", String(c==="me")); $("mBar").setAttribute("aria-pressed", String(c==="bar"));
   $("note").placeholder = c==="bar" ? "Что купил для бара? Можно не писать" : "Что купил? Можно не писать";
-  if(c==="bar"){ tabBeforeBar = tab==="bar" ? tabBeforeBar : tab; tab="bar"; } else if(tab==="bar"){ tab = tabBeforeBar || "list"; }
+  if(c==="bar"){ tabBeforeBar = (tab==="bar"||tab==="proj") ? tabBeforeBar : tab; tab="bar"; } else if(tab==="bar"||tab==="proj"){ tab = tabBeforeBar || "list"; }
   const e=$("entry"); if(dir){ e.classList.add(dir); setTimeout(()=>e.classList.remove(dir),180); }
   try{ localStorage.setItem("traty-calc", c); }catch(err){}
   if(navigator.vibrate){ try{ navigator.vibrate(10); }catch(err){} }
@@ -856,6 +871,7 @@ function barCalc(y,m){
   const recBy={}; daily.forEach(i=>{ if(act && fx[i.cat]) return; recBy[i.cat]=(recBy[i.cat]||0)+i.amount; });
   pers.forEach(i=>{ const k=i.cat==="smafix"?"Ремонт в баре":"Апгрейд бара"; recBy[k]=(recBy[k]||0)+i.amount; });
   billsExpense(y,m).forEach(b=>{ const k=b.cat||"Прочее"; recBy[k]=(recBy[k]||0)+(+b.amount||0); });
+  { const s=projMonth(y,m); if(s) recBy[PROJ_LINE]=(recBy[PROJ_LINE]||0)+s; }
   const lines=mon.lines.map((l,ix)=>({...l, ix, rec:recBy[l.name]||0, auto:auto[l.name]||0, pauto:pauto[l.name]||0}));
   const named=new Set(mon.lines.map(l=>l.name));
   Object.keys(recBy).filter(k=>!named.has(k)).forEach(k=>lines.push({name:k, type:(bc[k]&&bc[k].kind==="in")?"in":"out", amount:0, rec:recBy[k], auto:auto[k]||0, pauto:pauto[k]||0, extra:true}));
@@ -1221,16 +1237,129 @@ $("view").addEventListener("click", async e=>{
 
 });
 
+/* ---------- yearly projects of the bar (New Year shopping): own list and money; the total is one expense line of the bar P&L ----------
+   settings/proj-<pid> {title,season} · settings/pi-<pid>-* one doc per item, so two phones merge item by item · settings/pr-<pid>-* receipts */
+let projs = [], projItems = [], projRecs = [], projPid = null, projBy = "grp", projFlt = "all", projQuiet = false;
+const PROJ_GRPS = ["Мясо и птица","Рыба и сельдь","Овощи и зелень","Молочка и яйца","Хлеб и тесто","Консервы и соусы","Бакалея и специи","Посуда и расходники","Прочее"];
+try{ projBy = localStorage.getItem("traty-projby")==="when" ? "when" : "grp"; }catch(e){}
+function projLoad(docs){
+  const take=p=>docs.filter(d=>d.id.startsWith(p)).map(d=>Object.assign({id:d.id},d.data()));
+  projs=take("proj-").sort((a,b)=>b.season-a.season); projItems=take("pi-").sort((a,b)=>(a.ord||0)-(b.ord||0)); projRecs=take("pr-").sort((a,b)=>b.ts-a.ts);
+}
+const projCur = () => projs.find(p=>p.id===projPid) || projs[0] || null;
+const projOf = p => projItems.filter(i=>i.pid===p.id);
+const projNum = s => { const v=parseFloat(String(s||"").replace(/\s/g,"").replace(",",".")); return v>0 ? Math.round(v*100)/100 : 0; };
+const projSum = arr => arr.reduce((s,i)=>s+(+i.sum||0),0);
+const projSpent = p => projSum(projOf(p)) + projRecs.filter(r=>r.pid===p.id).reduce((s,r)=>s+(+r.amount||0),0);
+// money of the special by month of purchase → line «Новогодний спешал» in the bar P&L
+const PROJ_LINE = "Новогодний спешал";
+const projMonth = (y,m) => { const inM=ts=>{ const d=new Date(ts||0); return d.getFullYear()===y&&d.getMonth()===m; };
+  return projItems.filter(i=>+i.sum>0&&inM(i.ts)).reduce((s,i)=>s+(+i.sum),0) + projRecs.filter(r=>inM(r.ts)).reduce((s,r)=>s+(+r.amount||0),0); };
+const projId = pre => pre+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function projPut(o){ const {id,...d}=o; return billsCol ? billsCol.doc(id).set(d).catch(()=>flash("Не получилось сохранить закуп.")) : Promise.resolve(); }
+const projDrop = id => billsCol ? billsCol.doc(id).delete() : Promise.resolve();
+// "срочно" first, then by first day, undated last
+const projWhenKey = w => !w ? 99 : /сроч/i.test(w) ? 0 : (parseInt(w,10)||98);
+const projWhenName = w => !w ? "Без даты" : /сроч/i.test(w) ? "Срочно" : /^\d+(-\d+)?$/.test(w) ? w.replace("-","–")+" декабря" : w;
+function projNums(){
+  const p=projCur(); if(!p||!$("pjSpent")) return; const all=projOf(p), done=all.filter(i=>i.st==="done").length, go=all.filter(i=>i.st==="go").length, sp=projSpent(p);
+  $("pjSpent").textContent=money(sp,sp%1?2:0); $("pjDone").textContent=`${done} из ${all.length}`; $("pjGo").textContent=go;
+  $("pjFill").style.width=(all.length?done/all.length*100:0)+"%";
+  document.querySelectorAll("[data-pjgs]").forEach(el=>{ const s=projSum(projGroups(all).find(g=>g.k===el.dataset.pjgs)?.items||[]); el.textContent=s?" · "+money(s,s%1?2:0):""; });
+}
+function projGroups(list){
+  const m=new Map(); list.forEach(i=>{ const k=projBy==="when"?(i.when||""):(i.grp||"Прочее"); if(!m.has(k)) m.set(k,[]); m.get(k).push(i); });
+  const pos=k=>{ const n=PROJ_GRPS.indexOf(k); return n<0?50:n; };
+  return [...m].map(([k,items])=>({k,items,name:projBy==="when"?projWhenName(k):k}))
+    .sort((a,b)=>projBy==="when" ? projWhenKey(a.k)-projWhenKey(b.k) || a.k.localeCompare(b.k) : pos(a.k)-pos(b.k));
+}
+function renderProj(){
+  const p=projCur(), v=$("view");
+  if(!p){ v.innerHTML=`<div class="card empty">Списка закупа пока нет.</div>`; return; }
+  const all=projOf(p), cnt={all:all.length, left:all.filter(i=>i.st!=="done").length, go:all.filter(i=>i.st==="go").length, done:all.filter(i=>i.st==="done").length};
+  const shown=all.filter(i=>projFlt==="all" || (projFlt==="left"?i.st!=="done":i.st===projFlt));
+  const recs=projRecs.filter(r=>r.pid===p.id);
+  const chip=(attr,val,cur,txt)=>`<button type="button" class="chip" data-${attr}="${val}" aria-pressed="${val===cur}">${txt}</button>`;
+  let h=`<div style="display:flex;flex-direction:column;gap:12px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0;font-size:17px">${esc(p.title)}</h2>${projs.length>1?`<select id="pjSel" class="pjin" aria-label="Год закупа">${projs.map(x=>`<option value="${esc(x.id)}"${x.id===p.id?" selected":""}>${esc(x.title)}</option>`).join("")}</select>`:""}</div>
+  <div class="kpis"><div class="kpi"><div class="l">Потрачено</div><div class="v" id="pjSpent"></div></div><div class="kpi"><div class="l">Куплено</div><div class="v" id="pjDone"></div></div><div class="kpi"><div class="l">Иду покупать</div><div class="v" id="pjGo"></div></div></div>
+  <div class="track"><div class="fill" id="pjFill" style="background:var(--c-grocery)"></div></div>
+  <div class="row">${chip("pjf","all",projFlt,"Все "+cnt.all)}${chip("pjf","left",projFlt,"Осталось "+cnt.left)}${chip("pjf","go",projFlt,"Иду покупать "+cnt.go)}${chip("pjf","done",projFlt,"Куплено "+cnt.done)}</div>
+  <div class="row">${chip("pjby","grp",projBy,"По отделам")}${chip("pjby","when",projBy,"По дням")}</div>`;
+  if(!shown.length) h+=`<div class="card empty">${projFlt==="go"?"Нажми «Иду» у продуктов, за которыми собираешься, и они появятся здесь.":projFlt==="done"?"Пока ничего не куплено.":projFlt==="left"?"Всё куплено.":"Список пуст."}</div>`;
+  projGroups(shown).forEach(g=>{ const full=projGroups(all).find(x=>x.k===g.k).items, need=full.filter(i=>(i.st||"need")==="need").length;
+    h+=`<div class="card pjg"><div class="pjh"><span><b>${esc(g.name)}</b> <small class="note">${full.filter(i=>i.st==="done").length} из ${full.length}<span data-pjgs="${esc(g.k)}"></span></small></span>${need&&(projFlt==="all"||projFlt==="left")?`<button type="button" class="chip" data-pjall="${esc(g.k)}">Иду за всем</button>`:""}</div>`;
+    g.items.slice().sort((a,b)=>(a.st==="done")-(b.st==="done")).forEach(i=>{ const st=i.st||"need", sub=[i.qty, projBy==="when"?i.grp:(i.when?projWhenName(i.when):"")].filter(Boolean).join(" · ");
+      h+=`<div class="pjrow${st==="done"?" done":""}"><button type="button" class="pjck" data-pjdone="${esc(i.id)}" aria-pressed="${st==="done"}" aria-label="Куплено: ${esc(i.name)}">${st==="done"?"✓":""}</button>
+      <button type="button" class="pjn" data-pjedit="${esc(i.id)}"><b>${esc(i.name)}</b>${sub?`<small>${/сроч/i.test(i.when||"")&&st!=="done"&&projBy!=="when"?`${i.qty?esc(i.qty)+" · ":""}<span class="pill">срочно</span>`:esc(sub)}</small>`:""}</button>
+      ${st==="done"?`<label class="pjsum"><input class="pjin" data-pjsum="${esc(i.id)}" inputmode="decimal" placeholder="цена" value="${i.sum?esc(String(i.sum).replace(".",",")):""}" aria-label="Сколько стоило: ${esc(i.name)}"> ₾</label>`:`<button type="button" class="chip" data-pjgo="${esc(i.id)}" aria-pressed="${st==="go"}">${st==="go"?"✓ Иду":"Иду"}</button>`}</div>`; });
+    h+=`</div>`; });
+  h+=`<div class="card"><h2>Общий чек</h2><p class="note" style="margin:-4px 0 8px">Если купил сразу много, впиши сумму чека целиком. Тогда цены у этих продуктов не заполняй, иначе посчитается дважды.</p>
+  <div class="fxline" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input class="pjin" id="pjRA" inputmode="decimal" placeholder="сумма" style="width:96px" aria-label="Сумма чека"> ₾ <input class="pjin" id="pjRN" placeholder="Где: рынок, Carrefour" style="flex:1;min-width:140px" aria-label="Где купил"></div>
+  ${cnt.go?`<label class="note" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="pjRG"> отметить всё из «Иду покупать» (${cnt.go}) купленным</label>`:""}
+  <button type="button" class="btn" id="pjRB" style="margin-top:10px">Записать чек</button>
+  ${recs.length?`<div class="tops" style="margin-top:10px">`+recs.map(r=>{ const d=new Date(r.ts); return `<div><span>${d.getDate()} ${MONTHS_G[d.getMonth()]}${r.note?" · "+esc(r.note):""}</span><span style="display:flex;gap:8px;align-items:center"><b>${esc(money(r.amount))}</b><button type="button" class="fxdel" data-pjrdel="${esc(r.id)}" aria-label="Удалить чек">×</button></span></div>`; }).join("")+`</div>`:""}</div>
+  <button type="button" class="btn" id="pjNew">+ Добавить в список</button>`;
+  // once a year: from October on, last season's list can be reused with everything unticked
+  const t=new Date(); if(t.getMonth()>=9 && projs[0].season<t.getFullYear()) h+=`<button type="button" class="btn pri" id="pjNext">Начать закуп на ${t.getFullYear()+1} год по этому списку</button>`;
+  h+=`<p class="note" style="margin:0">Всё потраченное здесь попадает в расходы бара одной строкой «Новогодний спешал», в месяц покупки. В калькулятор бара эти покупки записывать не нужно. Нажми на название, чтобы поправить количество, день или отдел.</p></div>`;
+  v.innerHTML=h; projNums();
+}
+function projSheet(it){
+  const p=projCur(), isNew=!it; it=it||{id:projId("pi-"+p.id.slice(5)+"-"),pid:p.id,name:"",qty:"",when:"",grp:"Прочее",st:"need",sum:0,ord:Date.now()};
+  const s=$("scrim"); s.innerHTML=`<div class="sheet" role="dialog" aria-label="Продукт"><h3>${isNew?"Добавить в список":"Изменить"}</h3>
+    <label>Что купить<input id="pjE1" value="${esc(it.name)}"></label><label>Сколько<input id="pjE2" value="${esc(it.qty||"")}" placeholder="например 2 кг"></label><label>Когда, числа декабря<input id="pjE3" value="${esc(it.when||"")}" placeholder="29-30 или срочно"></label>
+    <div class="wrapchips" id="pjE4">${PROJ_GRPS.map(g=>`<button type="button" class="chip" data-g="${esc(g)}" aria-pressed="${g===it.grp}">${esc(g)}</button>`).join("")}</div>
+    <div class="acts">${isNew?"<span></span>":`<button type="button" class="btn del" id="pjED">Удалить</button>`}<span style="display:flex;gap:8px"><button type="button" class="btn" id="pjEC">Отмена</button><button type="button" class="btn pri" id="pjES">Сохранить</button></span></div></div>`;
+  s.hidden=false; let grp=it.grp; const close=()=>{ s.hidden=true; s.innerHTML=""; }; s.onclick=e=>{ if(e.target===s) close(); };
+  $("pjE4").onclick=e=>{ const b=e.target.closest("[data-g]"); if(!b) return; grp=b.dataset.g; $("pjE4").querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",String(x===b))); };
+  $("pjEC").onclick=close;
+  $("pjES").onclick=()=>{ const n=$("pjE1").value.trim(); if(!n){ $("pjE1").focus(); return; }
+    const cur=projItems.find(x=>x.id===it.id)||it, rec={...cur,name:n,qty:$("pjE2").value.trim(),when:$("pjE3").value.trim().toLowerCase().replace(/[–—]/g,"-").replace(/\s/g,""),grp}; close(); projPut(rec); renderProj(); };
+  if(!isNew) $("pjED").onclick=e=>{ const b=e.currentTarget; if(!b.classList.contains("armed")){ b.classList.add("armed"); b.textContent="Точно удалить?"; return; } close(); projDrop(it.id); renderProj(); };
+  if(isNew) $("pjE1").focus();
+}
+$("view").addEventListener("change", e=>{ if(tab!=="proj") return; const el=e.target;
+  if(el.id==="pjSel"){ projPid=el.value; renderProj(); return; }
+  if(el.dataset.pjsum){ const i=projItems.find(x=>x.id===el.dataset.pjsum); if(i){ projQuiet=true; projPut({...i,sum:projNum(el.value),ts:i.ts||Date.now()}); projQuiet=false; projNums(); } } });
+$("view").addEventListener("keydown", e=>{ if(tab==="proj" && e.key==="Enter" && e.target.dataset.pjsum) e.target.blur(); });
+$("view").addEventListener("click", e=>{
+  if(tab!=="proj") return; const b=e.target.closest("button"); if(!b) return;
+  // iPhone keeps the price field focused when a button is tapped: commit it first
+  const a=document.activeElement; if(a && a.dataset && a.dataset.pjsum) a.blur();
+  const D=b.dataset, item=id=>projItems.find(x=>x.id===id), p=projCur();
+  if(D.pjf){ projFlt=D.pjf; renderProj(); return; }
+  if(D.pjby){ projBy=D.pjby; try{ localStorage.setItem("traty-projby",projBy); }catch(err){} renderProj(); return; }
+  if(D.pjedit){ projSheet(item(D.pjedit)); return; }
+  if(b.id==="pjNew"){ projSheet(null); return; }
+  if(D.pjdone){ const i=item(D.pjdone); if(i.st==="done" && i.sum && !b.classList.contains("armed")){ b.classList.add("armed"); b.textContent="?"; flash2(`Нажми ещё раз, чтобы вернуть «${i.name}» в список и стереть цену.`); return; }
+    projPut(i.st==="done" ? {...i,st:"need",sum:0,ts:null} : {...i,st:"done",ts:Date.now()}); tick(); renderProj(); return; }
+  if(D.pjgo){ const i=item(D.pjgo); projPut({...i,st:i.st==="go"?"need":"go"}); tick(); renderProj(); return; }
+  if(D.pjall!==undefined){ (projGroups(projOf(p)).find(g=>g.k===D.pjall)||{items:[]}).items.filter(i=>(i.st||"need")==="need").forEach(i=>projPut({...i,st:"go"})); tick(); renderProj(); return; }
+  if(b.id==="pjRB"){ const amt=projNum($("pjRA").value); if(!amt){ $("pjRA").focus(); return; }
+    const mark=$("pjRG")&&$("pjRG").checked; projPut({id:projId("pr-"+p.id.slice(5)+"-"),pid:p.id,amount:amt,note:$("pjRN").value.trim(),ts:Date.now()});
+    if(mark) projOf(p).filter(i=>i.st==="go").forEach(i=>projPut({...i,st:"done",ts:Date.now()})); tick(); renderProj(); return; }
+  if(D.pjrdel){ if(!b.classList.contains("armed")){ b.classList.add("armed"); b.textContent="Удалить?"; return; } projDrop(D.pjrdel); renderProj(); return; }
+  if(b.id==="pjNext"){ const y=new Date().getFullYear(), src=projs[0], pid="proj-ny"+y; if(projs.some(x=>x.id===pid)) return;
+    projOf(src).forEach((i,n)=>projPut({...i,id:`pi-ny${y}-${String(n+1).padStart(3,"0")}`,pid,st:"need",sum:0,ts:null,ord:n+1}));
+    projPut({id:pid,title:`Новогодний спешал ${y+1}`,season:y}); projPid=pid; projFlt="all"; renderProj(); window.scrollTo(0,0); return; }
+});
+let flash2T; function flash2(msg){ const el=$("tip"); el.textContent=msg; el.hidden=false; el.style.left="16px"; el.style.top="auto"; el.style.bottom="24px"; clearTimeout(flash2T); flash2T=setTimeout(()=>{ el.hidden=true; el.style.bottom=""; },3000); }
+
 /* ---------- month + tabs ---------- */
 const now = new Date();
 let viewY = now.getFullYear(), viewM = now.getMonth(), tab = "list";
-try{ const t=localStorage.getItem("traty-tab"); if(t==="stats"||t==="list"||t==="fixed"||t==="bar") tab=t; }catch(e){}
+try{ const t=localStorage.getItem("traty-tab"); if(t==="stats"||t==="list"||t==="fixed"||t==="bar"||t==="proj") tab=t; }catch(e){}
 let monthPicked = false;
 $("mPrev").onclick=()=>{ monthPicked=true; viewM--; if(viewM<0){viewM=11;viewY--;} render(); };
 $("mNext").onclick=()=>{ monthPicked=true; viewM++; if(viewM>11){viewM=0;viewY++;} render(); };
 $("tabList").onclick=()=>{ tab="list"; try{localStorage.setItem("traty-tab",tab);}catch(e){} render(); };
 $("tabStats").onclick=()=>{ tab="stats"; try{localStorage.setItem("traty-tab",tab);}catch(e){} render(); };
 $("tabBar").onclick=()=>{ tab="bar"; try{localStorage.setItem("traty-tab",tab);}catch(e){} render(); };
+function openProj(on){ tab=on?"proj":"bar"; try{localStorage.setItem("traty-tab",tab);}catch(e){} render(); window.scrollTo(0,0); }
+$("tabProj").onclick=()=>openProj(true); $("toProj").onclick=()=>openProj(true); $("pjBack").onclick=()=>openProj(false);
+// link on the bar calculator while the newest list still has something to buy
+function renderProjLink(){ const p=projs[0], n=p?projOf(p).filter(i=>i.st!=="done").length:0; $("toProj").hidden=!(calc==="bar"&&n); $("toProj").textContent=p?`${p.title}: осталось купить ${n}`:""; $("tabProj").hidden=!(calc==="bar"&&p); }
 $("tabFixed").onclick=()=>{ tab="fixed"; try{localStorage.setItem("traty-tab",tab);}catch(e){} render(); };
 const inMonth = (y,m) => items.filter(i=>{ const d=new Date(i.ts); return d.getFullYear()===y && d.getMonth()===m; });
 
@@ -1244,13 +1373,16 @@ function render(){
   $("tabFixed").setAttribute("aria-selected", String(tab==="fixed"));
   $("tabBar").setAttribute("aria-selected", String(tab==="bar"));
   // personal mode: only personal tabs; bar mode: only bar analytics
-  if(calc==="bar"){ if(tab!=="bar"){ tabBeforeBar=tab; tab="bar"; } } else if(tab==="bar"){ tab=tabBeforeBar||"list"; }
+  if(calc==="bar"){ if(tab!=="bar"&&tab!=="proj"){ tabBeforeBar=tab; tab="bar"; } } else if(tab==="bar"||tab==="proj"){ tab=tabBeforeBar||"list"; }
   ["tabList","tabStats","tabFixed"].forEach(id=>{ $(id).hidden = calc==="bar"; });
   $("tabBar").hidden = calc!=="bar";
   $("tabBar").textContent = "Аналитика бара";
   $("tabBar").setAttribute("aria-selected", String(tab==="bar"));
   $("toList").textContent = calc==="bar" ? "Аналитика бара ↓" : "Записи и аналитика ↓";
+  // shopping list takes the whole screen: no calculator, no month switch
+  const pj=tab==="proj"; $("entry").hidden=pj; document.querySelector(".month").hidden=pj; $("pjBack").hidden=!pj; $("tabProj").setAttribute("aria-selected", String(pj)); renderProjLink();
   renderEntry();
+  if(pj){ if(projQuiet) return; /* a redraw between blur and click would swallow the tap */ const a=document.activeElement; if(!(a && $("view").contains(a) && a.tagName!=="BUTTON")) renderProj(); return; }
   if(tab==="bar"){ const a=document.activeElement; if(!(a && $("view").contains(a) && a.tagName!=="BUTTON")) renderBar(); return; }
   if(tab==="fixed"){ const a=document.activeElement; if(!(a && $("view").contains(a) && a.tagName!=="BUTTON")) renderFixed(); return; }
   const list = inMonth(viewY,viewM);
