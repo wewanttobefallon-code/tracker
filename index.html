@@ -302,7 +302,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 /* ---------- GitHub-backed store: same API shape the page already uses (collection/doc/set/update/delete/onSnapshot).
    All data lives in one JSON file in a private repo. Every doc carries _u (last change time); deletes leave tombstones,
    so two phones writing at once merge instead of overwriting each other. ---------- */
-const APP_VER = "29.12 13:00";
+const APP_VER = "29.12 13:19";
 (function(){ const b=()=>document.getElementById("upd");
   const reload=()=>{ location.replace(location.pathname+"?v="+Date.now()); };
   const set=(fresh)=>{ const el=b(); if(!el) return; el.textContent = fresh ? "Обновить ↻" : "↻ "+APP_VER; el.style.color = fresh ? "var(--accent)" : ""; el.style.fontWeight = fresh ? "800" : ""; };
@@ -1126,6 +1126,7 @@ function billsCard(){
   const fixDebtAll=barFix.items.reduce((s,it)=>s+Math.max(0,fixDebt(it)),0);
   let h=`<div class="card"><h2>Очередь на оплату</h2>
   <div class="kpis" style="margin-bottom:10px"><div class="kpi"><div class="l">Счета</div><div class="v">${esc(money(left,0))}</div>${usdTxt(left)}<div class="l">${open.length} шт.${over?` · просрочено ${over}`:""}</div></div><div class="kpi"><div class="l">Постоянные</div><div class="v">${esc(money(fixDebtAll,0))}</div>${usdTxt(fixDebtAll)}</div><div class="kpi"><div class="l">Все долги</div><div class="v" style="color:var(--accent)">${esc(money(left+fixDebtAll,0))}</div>${usdTxt(left+fixDebtAll)}</div></div>`;
+  if(ownLeft()>0) h+=`<p class="note" style="margin:0 0 8px">Осталось от твоего взноса: <b>${esc(money(ownLeft(),0))}</b></p>`;
   if(!open.length) h+=`<p class="note" style="margin:0 0 8px">Неоплаченных счетов нет.</p>`;
   else h+=`<div class="tops fixlist">`+open.map((b,i)=>{ const d=billDays(b); const due = d==null ? "без срока" : d<0 ? `просрочен на ${-d} дн.` : d===0 ? "сегодня" : `до ${+b.due.slice(8)} ${MONTHS_G[+b.due.slice(5,7)-1]}`;
     const paid=(+b.amount||0)-billLeft(b);
@@ -1142,7 +1143,7 @@ function billsCard(){
     <label class="note" id="bCatL" hidden>Статья расхода <select id="bCat" style="font:inherit">${opts}</select></label>
     <input class="fxname" id="bNote" placeholder="Комментарий, можно не писать" style="width:100%">
     <button type="button" class="btn" id="bAdd">Добавить в очередь</button></div></details>`;
-  if(done.length) h+=`<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Оплаченные (${done.length})</summary><div class="tops" style="margin-top:6px">`+done.map(b=>`<div><span>${esc(b.title)}<small class="note" style="display:block">${b.paidAt?(()=>{const d=new Date(b.paidAt);return "оплачено "+d.getDate()+" "+MONTHS_G[d.getMonth()]+" ";})():""}${srcChip("billsrc",b.id,billSrc(b))}</small></span><span style="display:flex;gap:8px;align-items:center;flex:none"><b>${esc(money(b.amount,0))}</b>${b.virtual?"":`<button type="button" class="fxdel" data-billdel="${esc(b.id)}" aria-label="Удалить">×</button>`}</span></div>`).join("")+`</div></details>`;
+  if(done.length) h+=`<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Оплаченные (${done.length})</summary><div class="tops" style="margin-top:6px">`+done.map(b=>`<div><span>${esc(b.title)}<small class="note" style="display:block">${b.paidAt?(()=>{const d=new Date(b.paidAt);return "оплачено "+d.getDate()+" "+MONTHS_G[d.getMonth()]+" ";})():""}${srcMark(billSrc(b))}</small></span><span style="display:flex;gap:8px;align-items:center;flex:none"><b>${esc(money(b.amount,0))}</b>${b.virtual?"":`<button type="button" class="fxdel" data-billdel="${esc(b.id)}" aria-label="Удалить">×</button>`}</span></div>`).join("")+`</div></details>`;
   h+=`<p class="note" style="margin:8px 0 0">Порядок: сначала срочные, внутри — просроченные и с ближайшим сроком. Счета за товар уже сидят в себестоимости из Poster, поэтому их оплата только гасит долг. Счёт без галочки «в себестоимости» попадает в расходы месяца, когда его добавили. Налоги (НДС, 1%, подоходный) появляются здесь сами, как только впишешь их в «Итоги месяца»: это налог за прошлый месяц со сроком 15-го числа, расходом он считается в месяце, когда ты его вписал.</p></div>`;
   return h;
 }
@@ -1163,52 +1164,74 @@ $("view").addEventListener("click", async e=>{
 });
 /* ---------- own money put into the bar: Никита pays a bar bill himself or tops up the bar account ----------
    src on a payment (bill.paid[], taxpay.pays[][], bar record): "sav" savings | "sal" own salary | none = the bar's money.
-   Plain top-ups: settings/own-<id> {amount,src,note,ts}. Never revenue: profit does not change. */
+   Plain top-ups: settings/own-<id> {amount,src,note,ts}. A payment with the same src first uses up earlier top-ups, so that money is counted once. Never revenue: profit does not change. */
 let ownDocs = [];
 const SRC = {sav:"из запасов", sal:"из своей ЗП"};
 const srcName = s => SRC[s] || "деньги SMA";
-const srcNext = s => !SRC[s] ? "sav" : s==="sav" ? "sal" : null;
 const withSrc = (o,s) => { const n={...o}; if(SRC[s]) n.src=s; else delete n.src; return n; };
-const srcChip = (attr,id,s) => `<button type="button" class="chip srcchip${SRC[s]?" own":""}" data-${attr}="${esc(id)}" aria-label="Чьи деньги: ${srcName(s)}. Нажми, чтобы поменять">${srcName(s)}</button>`;
+const srcMark = s => SRC[s] ? `<span class="chip srcchip own">${srcName(s)}</span>` : "";
 const billSrc = b => ((b.paid||[]).find(p=>SRC[p.src])||{}).src;
 function ownAll(){ const out=ownDocs.map(d=>({id:d.id,ts:d.ts,amount:+d.amount||0,src:d.src,note:d.note||"Взнос на счёт SMA",top:true}));
   allBills().forEach(b=>(b.paid||[]).forEach(p=>{ if(SRC[p.src]) out.push({ts:p.ts,amount:+p.a||0,src:p.src,note:b.title}); }));
   barItems.forEach(i=>{ if(SRC[i.src]) out.push({ts:i.ts,amount:+i.amount||0,src:i.src,note:i.note}); });
-  return out.sort((a,b)=>b.ts-a.ts); }
+  // draw payments from top-ups made the same day or before; `amount` keeps only what is new money
+  out.sort((a,b)=>a.ts-b.ts); const day=ts=>new Date(ts).setHours(0,0,0,0), tops=out.filter(o=>o.top); tops.forEach(o=>o.left=o.amount);
+  out.filter(o=>!o.top).forEach(o=>{ o.full=o.amount; tops.forEach(t=>{ if(t.src!==o.src || day(t.ts)>o.ts || !(o.amount>0)) return; const d=Math.min(t.left,o.amount); t.left=Math.round((t.left-d)*100)/100; o.amount=Math.round((o.amount-d)*100)/100; }); });
+  return out.reverse(); }
+const ownLeft = src => Math.round(ownAll().filter(o=>o.top&&(!src||o.src===src)).reduce((s,o)=>s+o.left,0)*100)/100;
 const ownIn = (y,m) => ownAll().filter(o=>{ const d=new Date(o.ts); return d.getFullYear()===y && (m==null || d.getMonth()===m); });
 const ownSum = (list,src) => Math.round(list.filter(o=>!src||o.src===src).reduce((s,o)=>s+o.amount,0)*100)/100;
 const ownSplit = list => Object.keys(SRC).map(k=>[SRC[k],ownSum(list,k)]).filter(x=>x[1]>0).map(([n,v])=>`${n} ${money(v,0)}`).join(" · ");
+const OWN_BTN = k => `<button type="button" class="btn" data-src="${k}">${k==="sav"?"Из запасов":"Из своей зарплаты"}</button>`;
+const OWN_BTNS = OWN_BTN("sav")+OWN_BTN("sal");
+// change whose money paid for a record: key "bar|<id>" or "bill|<n>|<bill id>"
+function payOf(key){ const [k,a,...rest]=key.split("|"); if(k==="bar"){ const i=barItems.find(x=>x.id===a); return i&&{title:i.note,cur:i.src,set:async v=>{ const {id,...d}=withSrc(i,v); if(barCol) await barCol.doc(id).set(d); }}; }
+  const b=allBills().find(x=>x.id===rest.join("|")), n=+a; const pay=b&&(b.paid||[])[n]; return pay&&{title:b.title,cur:pay.src,b,n,set:v=>billSave({...b,paid:b.paid.map((q,ix)=>ix===n?withSrc(q,v):q)})}; }
+function srcSheet(key){ const o=payOf(key); if(!o) return; const s=$("scrim"); const close=()=>{ s.hidden=true; s.innerHTML=""; };
+  s.innerHTML=`<div class="sheet" role="dialog" aria-label="Чем оплачено"><h3>${esc(o.title)}</h3><h4>Чем оплачено</h4><div class="srcs">${[["","Деньгами SMA"],["sav","Из запасов"],["sal","Из своей зарплаты"]].map(([k,n])=>`<button type="button" class="btn${(SRC[o.cur]?o.cur:"")===k?" pri":""}" data-src="${k}">${n}</button>`).join("")}</div><div class="acts"><button type="button" class="btn" id="pyNo">Отмена</button></div></div>`;
+  s.hidden=false; s.onclick=e=>{ if(e.target===s) close(); }; $("pyNo").onclick=close;
+  s.querySelector(".srcs").onclick=async e=>{ const b=e.target.closest("[data-src]"); if(!b) return; close(); const now=payOf(key); if(now) await now.set(b.dataset.src||null); }; }
 // one sheet for every payment: how much and whose money
 function paySheet({title,amount,max,top,go}){
+  const pool=Object.keys(SRC).map(k=>[k,ownLeft(k)]).filter(x=>x[1]>0);
   const s=$("scrim"); const close=()=>{ s.hidden=true; s.innerHTML=""; };
   s.innerHTML=`<div class="sheet" role="dialog" aria-label="${esc(title)}"><h3>${esc(title)}</h3>
     <label>Сумма, ${CUR}<input id="pyAmt" inputmode="decimal" value="${amount?esc(String(amount).replace(".",",")):""}"></label>
     ${top?`<label>За что, можно не писать<input id="pyNote" placeholder="Например, на закупку"></label><label>Когда<input id="pyWhen" type="datetime-local" value="${toLocalInput(Date.now())}"></label>`:""}
-    <h4>${top?"Откуда деньги":"Чем оплатил"}</h4><div class="srcs">${top?"":`<button type="button" class="btn" data-src="">Деньгами SMA</button>`}<button type="button" class="btn" data-src="sav">Своими, из запасов</button><button type="button" class="btn" data-src="sal">Своими, из зарплаты</button></div>
+    <h4>${top?"Откуда деньги":"Чем оплатил"}</h4><div class="srcs">${top?OWN_BTNS:`<button type="button" class="btn pri" data-src="">Деньгами SMA</button>${pool.map(([k,v])=>`<button type="button" class="btn" data-src="${k}" data-pool="${v}">Из внесённых тобой<small class="note" style="display:block;font-weight:400">${SRC[k]} · осталось ${esc(money(v,2))}</small></button>`).join("")}${pool.length<2?`<details><summary class="note" style="cursor:pointer;padding:6px 0">Оплатил своими деньгами</summary><div class="srcs">${pool.length?OWN_BTN(pool[0][0]==="sav"?"sal":"sav"):OWN_BTNS}</div></details>`:""}`}</div>
     <div class="acts"><button type="button" class="btn" id="pyNo">Отмена</button></div></div>`;
   s.hidden=false; s.onclick=e=>{ if(e.target===s) close(); }; $("pyNo").onclick=close; if(!amount) $("pyAmt").focus();
   s.querySelector(".srcs").onclick=async e=>{ const b=e.target.closest("[data-src]"); if(!b) return;
     let v=projNum($("pyAmt").value); if(!v){ $("pyAmt").focus(); return; } if(max) v=Math.min(v,max);
-    const note=top?$("pyNote").value.trim():"", w=top?new Date($("pyWhen").value).getTime():0, src=b.dataset.src||null;
-    close(); try{ await go(v,src,note,w||Date.now()); }catch(err){ flash("Не получилось сохранить оплату."); } };
+    const note=top?$("pyNote").value.trim():"", w=top?new Date($("pyWhen").value).getTime():0, src=b.dataset.src||null, left=+b.dataset.pool||0;
+    close(); try{
+      if(left && v>left+0.004){ const rest=Math.round((v-left)*100)/100; await go(left,src); await go(rest,null); flash(`Из внесённых ${money(left,2)}, остальные ${money(rest,2)} деньгами SMA`); }
+      else await go(v,src,note,w||Date.now()); }catch(err){ flash("Не получилось сохранить оплату."); } };
 }
 function ownPut(o){ const {id,...d}=o; return billsCol.doc(id).set(d); }
-function ownCard(y,m){ const mon=ownIn(y,m), yr=ownIn(y);
-  let h=`<div class="card"><h2>Свои деньги в SMA</h2><div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:10px"><div class="kpi"><div class="l">${esc(cap(MONTHS[m]))}</div><div class="v">${esc(money(ownSum(mon),0))}</div><div class="l">${esc(ownSplit(mon))}</div></div><div class="kpi"><div class="l">За ${y} год</div><div class="v">${esc(money(ownSum(yr),0))}</div><div class="l">${esc(ownSplit(yr))}</div></div></div>`;
-  if(mon.length) h+=`<div class="tops fixlist">`+mon.map(o=>{ const d=new Date(o.ts); return `<div><span>${esc(o.note)}<small class="note" style="display:block">${d.getDate()} ${MONTHS_G[d.getMonth()]} · ${SRC[o.src]}${o.top?" · взнос":""}</small></span><span><b>${esc(money(o.amount,2))}</b>${o.top?` <button type="button" class="fxdel" data-owndel="${esc(o.id)}" aria-label="Удалить">×</button>`:""}</span></div>`; }).join("")+`</div>`;
-  return h+`<button type="button" class="btn" id="ownAdd" style="margin-top:10px">+ Внести свои деньги</button><p class="note" style="margin:8px 0 0">Это не выручка, поэтому прибыль не меняется. Если счёт оплачен прямо твоими деньгами, выбери это при оплате, и он попадёт сюда сам. Если сначала внёс деньги на счёт, а потом заплатил с него, выбирай «Деньгами SMA», чтобы не посчитать дважды.</p></div>`; }
-// year report: every month that has data, up to today
-function barYearCard(y){ const t=new Date(); let inc=0,out=0; const ms=[];
-  for(let m=0;m<12;m++){ if(y>t.getFullYear()||(y===t.getFullYear()&&m>t.getMonth())) break; if(!barMonths[mKey(y,m)] && !fixActive(y,m)) continue; /* Poster knows only revenue there, no expenses */ const c=barCalc(y,m); if(!(c.inc>0||c.out>0)) continue; inc+=c.inc; out+=c.out; ms.push(m); }
-  const own=ownIn(y); if(!ms.length&&!own.length) return ""; const p=inc-out;
-  const row=(n,v,st)=>`<div><span>${n}</span><b${st?` style="color:${st}"`:""}>${esc(v)}</b></div>`;
-  return `<div class="card"><h2>Итоги ${y} года</h2><div class="tops">${row("Выручка",money(inc,0))}${row("Расходы",money(out,0))}${row(p>=0?"Прибыль":"Убыток",money(Math.abs(p),0),p>=0?"var(--c-grocery)":"var(--danger)")}${row("Внёс своих денег",money(ownSum(own),0))}${Object.keys(SRC).map(k=>[k,ownSum(own,k)]).filter(x=>x[1]>0).map(([k,v])=>row(`<small>${SRC[k]}</small>`,money(v,0))).join("")}</div>${ms.length?`<p class="note" style="margin:8px 0 0">${ms.length<12?`Есть данные за ${ms.map(m=>MONTHS[m]).join(", ")}. `:""}Свои деньги в прибыль не входят.</p>`:""}</div>`; }
+let ownOpen = false;
+function ownBlock(y){ const yr=ownIn(y), sum=ownSum(yr);
+  let h=`<details id="ownDet" style="margin-top:10px"${ownOpen?" open":""}><summary class="note" style="cursor:pointer">Свои деньги в SMA${sum?` · ${esc(money(sum,0))}${ownLeft()>0?`, осталось ${esc(money(ownLeft(),0))}`:""}`:""}</summary>`;
+  if(yr.length) h+=`<div class="tops fixlist" style="margin-top:6px">`+yr.map(o=>{ const d=new Date(o.ts); return `<div><span>${esc(o.note)}<small class="note" style="display:block">${d.getDate()} ${MONTHS_G[d.getMonth()]} · ${SRC[o.src]}${o.top?` · взнос, осталось ${esc(money(o.left,0))}`:o.amount<0.005?" · списано со взноса":o.amount<o.full?` · со взноса ${esc(money(o.full-o.amount,0))}`:""}</small></span><span><b${o.top?"":` style="font-weight:500"`}>${esc(money(o.top?o.amount:o.full,2))}</b>${o.top?` <button type="button" class="fxdel" data-owndel="${esc(o.id)}" aria-label="Удалить">×</button>`:""}</span></div>`; }).join("")+`</div>`;
+  return h+`<button type="button" class="chip" id="ownAdd" style="margin-top:8px">+ Внести свои деньги</button><p class="note" style="margin:8px 0 0">Прибыль от этого не меняется. Когда платишь внесёнными деньгами, выбирай при оплате «Из внесённых тобой»: сумма спишется со взноса и второй раз не посчитается.</p></details>`; }
+// year report: only months whose expenses are known, one row each, so the total can be checked
+function barYearCard(y){ const t=new Date(); let inc=0,out=0; const ms=[], skip=[];
+  for(let m=0;m<12;m++){ const cur=y===t.getFullYear()&&m===t.getMonth(); if(y>t.getFullYear()||(y===t.getFullYear()&&m>t.getMonth())) break;
+    if(!barMonths[mKey(y,m)] && !fixActive(y,m)){ if(pRevenue(y,m)) skip.push(m); continue; }
+    const c=barCalc(y,m); if(!(c.inc>0||c.out>0)) continue; inc+=c.inc; out+=c.out; ms.push({m,cur,inc:c.inc,out:c.out,p:c.profit,own:ownSum(ownIn(y,m))}); }
+  if(!ms.length) return ownIn(y).length||y===t.getFullYear() ? `<div class="card"><h2>${y} год</h2>${ownBlock(y)}</div>` : "";
+  const p=inc-out, col=v=>v>=0?"var(--c-grocery)":"var(--danger)", sg=v=>(v>=0?"+":"−")+money(Math.abs(v),0), full=ms.length===12&&!ms[11].cur;
+  const title=full?`Итоги ${y} года`:ms.length===1?`${cap(MONTHS[ms[0].m])} ${y}`:`${cap(MONTHS[ms[0].m])}–${MONTHS[ms[ms.length-1].m]} ${y}`;
+  const row=(n,a,b,v,o)=>`<div><span>${n}<small class="note" style="display:block">выручка ${esc(money(a,0))} − расходы ${esc(money(b,0))}</small>${o?`<small class="note" style="display:block">своих внёс ${esc(money(o,0))}</small>`:""}</span><b style="color:${col(v)}">${esc(sg(v))}</b></div>`;
+  return `<div class="card"><h2>${esc(title)}</h2><div class="tops fixlist">${ms.map(x=>row(cap(MONTHS[x.m])+(x.cur?" <small>ещё идёт</small>":""),x.inc,x.out,x.p,x.own)).join("")}${ms.length>1?row(`<b>Вместе</b>`,inc,out,p,ownSum(ownIn(y))):""}</div>${full?"":`<p class="note" style="margin:8px 0 0">Это не весь год: трекер считает только месяцы, где записаны расходы.${skip.length?` За ${skip.map(m=>MONTHS[m]).join(", ")} есть только выручка из Poster.`:""}</p>`}${ownBlock(y)}</div>`; }
+$("view").addEventListener("toggle", e=>{ if(e.target.id==="ownDet") ownOpen=e.target.open; }, true);
 $("view").addEventListener("click", async e=>{
   if(tab!=="bar") return; const t=e.target;
   if(t.id==="ownAdd"){ paySheet({title:"Внести свои деньги в SMA",top:true,go:async(v,src,note,ts)=>{ await ownPut({id:projId("own-"),amount:v,src,note,ts,createdAt:Date.now()}); flash(`Внёс ${money(v,0)} ${SRC[src]}`); }}); return; }
   const od=t.closest("[data-owndel]"); if(od){ if(!od.classList.contains("armed")){ od.classList.add("armed"); od.textContent="Удалить?"; return; } await billsCol.doc(od.dataset.owndel).delete(); return; }
-  const bs=t.closest("[data-billsrc]"); if(bs){ const b=allBills().find(x=>x.id===bs.dataset.billsrc); if(b){ const n=srcNext(billSrc(b)); await billSave({...b,paid:(b.paid||[]).map(p=>withSrc(p,n))}); } return; }
-  const is=t.closest("[data-barsrc]"); if(is){ const i=barItems.find(x=>x.id===is.dataset.barsrc); if(i){ const {id,...d}=withSrc(i,srcNext(i.src)); if(barCol) await barCol.doc(id).set(d); } return; }
+  const pd=t.closest("[data-paydel]"); if(pd){ if(!pd.classList.contains("armed")){ pd.classList.add("armed"); pd.textContent="Вернуть в очередь?"; return; }
+    const o=payOf(pd.dataset.paydel); if(o){ const nb={...o.b,paid:o.b.paid.filter((q,ix)=>ix!==o.n)}; delete nb.paidAt; await billSave(nb); flash(`Снова в очереди: ${o.b.title}`); } return; }
+  const rs=t.closest("[data-recsrc]"); if(rs){ srcSheet(rs.dataset.recsrc); return; }
 });
 ensureFixCats();
 function renderBar(){
@@ -1221,7 +1244,6 @@ function renderBar(){
     <div class="kpi"><div class="l">${profit>=0?"Прибыль":"Убыток"}</div><div class="v" id="bProf" style="color:${profit>=0?"var(--c-grocery)":"var(--danger)"}">${esc(money(Math.abs(profit),0))}</div><div class="l" id="bUsd" style="margin-top:2px">${profit<0?"−":""}$${Math.round(Math.abs(profit)/barRate(mon)).toLocaleString("ru-RU")}</div></div></div>
   <p class="note" style="margin:0">Траты бара записываются в калькуляторе сверху: переключи на «Бар SMA» или смахни его в сторону.</p>
   ${billsCard()}
-  ${ownCard(y,m)}
   ${renderBarFixCard(y,m)}
   <div class="card"><h2>Итоги месяца</h2><p class="note" style="margin:-4px 0 8px">Сюда вписываешь главные цифры по итогу месяца. Траты из калькулятора сами добавляются к строке своей категории.${(()=>{const t=new Date();return t.getFullYear()===y&&t.getMonth()===m?" Месяц ещё идёт: выручка из Poster и постоянные расходы посчитаны по сегодняшний день.":(pRevenue(y,m)?" Если выручку не вписать, она берётся из Poster.":"")})()}</p>
   <div class="fxrates" style="margin-bottom:8px"><label>Курс $ на день ввода: 1 $ =<input id="barRateIn" inputmode="decimal" value="${esc(String(barRate(mon)).replace(".",","))}"> ₾</label></div><div class="fx">`;
@@ -1248,8 +1270,11 @@ function renderBar(){
           return `<div style="align-items:center"><span>${n}${fxU[id]?` <small class="note">${esc(it?money(it.amount,0)+" в месяц":"по графику")}</small>`:""}</span><span style="display:flex;gap:6px;align-items:center;flex:none"><b>${by[id]?esc(money(by[id],2)):"—"}</b>${st}</span></div>`; }).join("")
         +(other?`<div><span>Без статьи</span><b>${esc(money(other,2))}</b></div>`:"")+(manual?`<div><span>Общей суммой в итогах месяца</span><b>${esc(money(manual,2))}</b></div>`:"")
         +`</div><p class="note" style="margin:8px 0 0">Каждый счёт записывай в калькуляторе бара: категория «Коммуналка», под ней выбери воду, электричество или газ. Мусор и интернет начисляются сами каждый месяц, оплату отмечай кнопкой рядом.${manual?" Если записываешь счета по отдельности, общую сумму в итогах месяца можно убрать, чтобы не считать дважды.":""}</p></div>`; } }
-  const all=[...C.daily.map(i=>({...i,from:"bar"})),...C.pers.map(i=>({...i,from:"me"}))].sort((a,b)=>b.ts-a.ts);
-  if(all.length) h+=`<div class="card"><h2>Записи бара за ${esc(MONTHS[m])}</h2><div class="tops">`+all.map(i=>{ const d=new Date(i.ts); return `<div><span>${d.getDate()} ${MONTHS_G[d.getMonth()]} · ${esc(i.note)} <small>${esc(i.from==="me"?CAT[i.cat].name:i.cat+(isBarUtil(i.cat)&&UTIL_NAME[utilSubOf(i)]?" · "+UTIL_NAME[utilSubOf(i)]:""))}${i.comment?" · "+esc(i.comment):""}</small>${i.from==="bar"&&(BCAT()[i.cat]||{}).kind!=="in"?`<small style="display:block;margin-top:3px">${srcChip("barsrc",i.id,i.src)}</small>`:""}</span><span style="display:flex;gap:8px;align-items:center;flex:none"><b>${esc(money(i.amount,2))}</b>${i.from==="bar"?`<button type="button" class="fxdel" data-bidel="${esc(i.id)}" aria-label="Удалить">×</button>`:""}</span></div>`; }).join("")+`</div></div>`;
+  const all=[...C.daily.map(i=>({...i,from:"bar"})),...C.pers.map(i=>({...i,from:"me"})),
+    ...allBills().flatMap(b=>(b.paid||[]).map((q,n)=>({from:"bill",key:`bill|${n}|${b.id}`,ts:q.ts,amount:+q.a||0,src:q.src,note:"Оплата: "+(b.tax?b.title.split(" · ")[0]:b.title),cat:b.tax?"налог":b.inCost?"закупка, в расходах по Poster":b.cat||"Прочее"}))).filter(i=>{ const d=new Date(i.ts); return d.getFullYear()===y&&d.getMonth()===m; })].sort((a,b)=>b.ts-a.ts);
+  if(all.length) h+=`<div class="card"><h2>Записи бара за ${esc(MONTHS[m])}</h2><p class="note" style="margin:-4px 0 8px">Здесь все траты и оплаты счетов. Нажми на запись, если платил своими деньгами.</p><div class="tops fixlist">`+all.map(i=>{ const d=new Date(i.ts); const key=i.from==="bill"?i.key:i.from==="bar"&&(BCAT()[i.cat]||{}).kind!=="in"?"bar|"+i.id:"";
+      const sub=i.from==="me"?CAT[i.cat].name:i.cat+(isBarUtil(i.cat)&&UTIL_NAME[utilSubOf(i)]?" · "+UTIL_NAME[utilSubOf(i)]:"");
+      return `<div style="align-items:center"><span${key?` data-recsrc="${esc(key)}" style="cursor:pointer"`:""}>${esc(i.note)}<small class="note" style="display:block">${d.getDate()} ${MONTHS_G[d.getMonth()]} · ${esc(sub)}${i.comment?" · "+esc(i.comment):""} ${srcMark(i.src)}</small></span><span style="display:flex;gap:8px;align-items:center;flex:none"><b>${esc(money(i.amount,2))}</b>${i.from==="bar"?`<button type="button" class="fxdel" data-bidel="${esc(i.id)}" aria-label="Удалить">×</button>`:i.from==="bill"?`<button type="button" class="fxdel" data-paydel="${esc(i.key)}" aria-label="Отменить оплату">×</button>`:""}</span></div>`; }).join("")+`</div></div>`;
   const ms=[]; for(let k=5;k>=0;k--){ let yy=y, mm=m-k; while(mm<0){mm+=12;yy--;} const c=barCalc(yy,mm); ms.push({yy,mm,p:c.profit,own:ownSum(ownIn(yy,mm)),has:!!barMonths[mKey(yy,mm)]||c.out>0,r:barRate(barMonths[mKey(yy,mm)])}); }
   if(ms.filter(x=>x.has).length>1) h+=`<div class="card"><h2>Прибыль по месяцам</h2><div class="tops">`+ms.filter(x=>x.has).map(x=>`<div><span>${cap(MONTHS[x.mm])}${x.own?` <small>своих внёс ${esc(money(x.own,0))}</small>`:""}</span><b style="color:${x.p>=0?"var(--c-grocery)":"var(--danger)"}">${x.p>=0?"+":"−"}${esc(money(Math.abs(x.p),0))} · $${Math.round(Math.abs(x.p)/x.r).toLocaleString("ru-RU")}</b></div>`).join("")+`</div></div>`;
   h+=barYearCard(y);
