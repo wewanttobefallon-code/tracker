@@ -206,6 +206,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 .sheet label{font-size:12px;color:var(--muted);font-weight:600;display:flex;flex-direction:column;gap:4px}
 .sheet input{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--paper);color:var(--ink);width:100%}
 .sheet .wrapchips{display:flex;flex-wrap:wrap;gap:6px}
+.srcs{display:flex;flex-direction:column;gap:8px}.srcs .btn{padding:13px 16px;font-size:16px;text-align:left}.srcchip{padding:1px 8px;font-size:11px}.srcchip.own{border-color:var(--accent);color:var(--accent);font-weight:700}
 .acts{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
 .btn{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:10px 16px;font-weight:700}
 .btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
@@ -301,7 +302,7 @@ h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 12px;l
 /* ---------- GitHub-backed store: same API shape the page already uses (collection/doc/set/update/delete/onSnapshot).
    All data lives in one JSON file in a private repo. Every doc carries _u (last change time); deletes leave tombstones,
    so two phones writing at once merge instead of overwriting each other. ---------- */
-const APP_VER = "26.12 13:45";
+const APP_VER = "29.12 13:00";
 (function(){ const b=()=>document.getElementById("upd");
   const reload=()=>{ location.replace(location.pathname+"?v="+Date.now()); };
   const set=(fresh)=>{ const el=b(); if(!el) return; el.textContent = fresh ? "Обновить ↻" : "↻ "+APP_VER; el.style.color = fresh ? "var(--accent)" : ""; el.style.fontWeight = fresh ? "800" : ""; };
@@ -484,7 +485,7 @@ async function boot(){
   billsCol = db.collection("settings");
   taxPayRef = db.doc("settings/taxpay");
   taxPayRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); if(d&&d.pays){ taxPay=JSON.parse(JSON.stringify(d)); taxPay.prio=taxPay.prio||{}; if(tab==="bar") render(); } } }, ()=>{});
-  billsCol.onSnapshot(s=>{ bills=s.docs.filter(d=>d.id.startsWith("bill-")).map(d=>Object.assign({id:d.id},d.data())); projLoad(s.docs); if(tab==="bar"||tab==="proj") render(); else renderProjLink(); }, ()=>{});
+  billsCol.onSnapshot(s=>{ bills=s.docs.filter(d=>d.id.startsWith("bill-")).map(d=>Object.assign({id:d.id},d.data())); ownDocs=s.docs.filter(d=>d.id.startsWith("own-")).map(d=>Object.assign({id:d.id},d.data())); projLoad(s.docs); if(tab==="bar"||tab==="proj") render(); else renderProjLink(); }, ()=>{});
   barFixRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); if(d&&Array.isArray(d.items)){ barFix=JSON.parse(JSON.stringify(d)); ensureFixCats(); if(tab==="bar") render(); } } else if(GHDB.configured()) { /* first run: seed schedule */ } }, ()=>{});
   barCatsRef.onSnapshot(s=>{ if(s.exists){ const d=s.data(); if(d&&Array.isArray(d.cats)&&d.cats.length){ barCats=JSON.parse(JSON.stringify(d.cats)); ensureFixCats(); renderEntry(); } } }, ()=>{});
   barCol.onSnapshot(s=>{ barItems=s.docs.map(d=>Object.assign({id:d.id},d.data())); render(); }, ()=>{});
@@ -976,11 +977,10 @@ $("view").addEventListener("click", async e=>{
   if(dy){ const d=+dy.dataset.fixday; fixSelDay = fixSelDay===d ? null : d; renderBar(); const i=$("fixDayIn"); if(i) i.focus(); return; }
   const pb=e.target.closest("[data-fixpay]");
   if(pb){ const it=barFix.items.find(i=>i.id===pb.dataset.fixpay); if(!it) return; const debt=fixDebt(it); if(debt<=0) return;
-    if(!pb.classList.contains("armed")){ pb.classList.add("armed"); pb.textContent=`Точно? ${money(debt,0)}`; return; }
-    const t=new Date(); const ts = (t.getFullYear()===viewY&&t.getMonth()===viewM) ? Date.now() : new Date(viewY,viewM,Math.min(dimOf(viewY,viewM),28),12).getTime();
-    const rec={amount:Math.round(debt*100)/100, note:`Оплата: ${it.name}`, cat:it.name, ts, createdAt:Date.now()};
-    try{ if(barCol) await barCol.doc().set(rec); else { barItems.push({id:"b"+Date.now(),...rec}); barSaveLocal(); render(); } flash(`Оплачено: ${it.name} ${money(rec.amount,0)}`); }
-    catch(err){ flash("Не получилось сохранить оплату."); } return; }
+    paySheet({title:`Оплатить: ${it.name}`, amount:Math.round(debt*100)/100, go:async(v,src)=>{
+      const t=new Date(); const ts = (t.getFullYear()===viewY&&t.getMonth()===viewM) ? Date.now() : new Date(viewY,viewM,Math.min(dimOf(viewY,viewM),28),12).getTime();
+      const rec=withSrc({amount:v, note:`Оплата: ${it.name}`, cat:it.name, ts, createdAt:Date.now()},src);
+      if(barCol) await barCol.doc().set(rec); else { barItems.push({id:"b"+Date.now(),...rec}); barSaveLocal(); render(); } flash(`Оплачено: ${it.name} ${money(v,0)}, ${srcName(src)}`); }}); return; }
 });
 $("view").addEventListener("toggle", e=>{ if(e.target.id==="fixDet") fixOpen=e.target.open; }, true);
 $("view").addEventListener("change", e=>{
@@ -1095,7 +1095,7 @@ function posterAdvice(y,m,C){
   return A;
 }
 // ---- Bills queue: unpaid invoices ranked by importance; stored as settings/bill-<id> docs ----
-let bills = [], billsCol = null, billForm = false, billPart = null;
+let bills = [], billsCol = null, billForm = false;
 const PRIO = {1:"Срочно",2:"Важно",3:"Подождёт"};
 const billLeft = b => Math.max(0, Math.round(((+b.amount||0) - (b.paid||[]).reduce((s,p)=>s+(+p.a||0),0))*100)/100);
 const todayKey = () => { const t=new Date(); return dKey(t.getFullYear(),t.getMonth(),t.getDate()); };
@@ -1130,8 +1130,7 @@ function billsCard(){
   else h+=`<div class="tops fixlist">`+open.map((b,i)=>{ const d=billDays(b); const due = d==null ? "без срока" : d<0 ? `просрочен на ${-d} дн.` : d===0 ? "сегодня" : `до ${+b.due.slice(8)} ${MONTHS_G[+b.due.slice(5,7)-1]}`;
     const paid=(+b.amount||0)-billLeft(b);
     return `<div style="align-items:flex-start;flex-wrap:wrap"><span><b>${i+1}. ${esc(b.title||"Без названия")}</b><small class="note" style="display:block"><button type="button" class="chip" data-billprio="${esc(b.id)}" style="padding:1px 8px;font-size:11px;${+b.prio===1?"border-color:var(--accent);color:var(--accent);font-weight:700":""}">${PRIO[+b.prio||2]}</button> ${esc(due)}${b.tax?" · налог, уже в расходах":b.inCost?" · уже в себестоимости":b.cat?" · "+esc(b.cat):""}${paid>0?` · оплачено ${esc(money(paid,0))} из ${esc(money(b.amount,0))}`:""}${b.note?" · "+esc(b.note):""}</small></span>
-      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><b>${esc(money(billLeft(b),0))}</b><span style="display:flex;gap:4px"><button type="button" class="chip" data-billpart="${esc(b.id)}" style="padding:2px 8px;font-size:12px">Часть</button><button type="button" class="chip" data-billpay="${esc(b.id)}" style="padding:2px 8px;font-size:12px;border-color:var(--accent);color:var(--accent);font-weight:700">Оплачено</button></span></span>
-      ${billPart===b.id?`<div class="fxrates" style="width:100%;margin-top:6px"><label>Оплатил сейчас <input id="billPartIn" inputmode="decimal" placeholder="${esc(String(billLeft(b)))}"> ₾</label> <button type="button" class="chip" id="billPartGo">Записать</button></div>`:""}</div>`; }).join("")+`</div>`;
+      <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><b>${esc(money(billLeft(b),0))}</b><span style="display:flex;gap:4px"><button type="button" class="chip" data-billpart="${esc(b.id)}" style="padding:2px 8px;font-size:12px">Часть</button><button type="button" class="chip" data-billpay="${esc(b.id)}" style="padding:2px 8px;font-size:12px;border-color:var(--accent);color:var(--accent);font-weight:700">Оплатить</button></span></span></div>`; }).join("")+`</div>`;
   const opts=barCats.filter(c=>c.kind!=="in").map(c=>`<option>${esc(c.name)}</option>`).join("");
   h+=`<details id="billDet" style="margin-top:10px"${billForm?" open":""}><summary style="cursor:pointer;font-weight:700">+ Добавить счёт</summary>
   <div class="fx" style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
@@ -1143,7 +1142,7 @@ function billsCard(){
     <label class="note" id="bCatL" hidden>Статья расхода <select id="bCat" style="font:inherit">${opts}</select></label>
     <input class="fxname" id="bNote" placeholder="Комментарий, можно не писать" style="width:100%">
     <button type="button" class="btn" id="bAdd">Добавить в очередь</button></div></details>`;
-  if(done.length) h+=`<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Оплаченные (${done.length})</summary><div class="tops" style="margin-top:6px">`+done.map(b=>`<div><span>${esc(b.title)}<small class="note" style="display:block">${b.paidAt?(()=>{const d=new Date(b.paidAt);return "оплачено "+d.getDate()+" "+MONTHS_G[d.getMonth()];})():""}</small></span><span style="display:flex;gap:8px;align-items:center"><b>${esc(money(b.amount,0))}</b>${b.virtual?"":`<button type="button" class="fxdel" data-billdel="${esc(b.id)}" aria-label="Удалить">×</button>`}</span></div>`).join("")+`</div></details>`;
+  if(done.length) h+=`<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Оплаченные (${done.length})</summary><div class="tops" style="margin-top:6px">`+done.map(b=>`<div><span>${esc(b.title)}<small class="note" style="display:block">${b.paidAt?(()=>{const d=new Date(b.paidAt);return "оплачено "+d.getDate()+" "+MONTHS_G[d.getMonth()]+" ";})():""}${srcChip("billsrc",b.id,billSrc(b))}</small></span><span style="display:flex;gap:8px;align-items:center;flex:none"><b>${esc(money(b.amount,0))}</b>${b.virtual?"":`<button type="button" class="fxdel" data-billdel="${esc(b.id)}" aria-label="Удалить">×</button>`}</span></div>`).join("")+`</div></details>`;
   h+=`<p class="note" style="margin:8px 0 0">Порядок: сначала срочные, внутри — просроченные и с ближайшим сроком. Счета за товар уже сидят в себестоимости из Poster, поэтому их оплата только гасит долг. Счёт без галочки «в себестоимости» попадает в расходы месяца, когда его добавили. Налоги (НДС, 1%, подоходный) появляются здесь сами, как только впишешь их в «Итоги месяца»: это налог за прошлый месяц со сроком 15-го числа, расходом он считается в месяце, когда ты его вписал.</p></div>`;
   return h;
 }
@@ -1152,16 +1151,64 @@ $("view").addEventListener("change", e=>{ if(e.target.id==="bInCost"){ $("bCatL"
 $("view").addEventListener("click", async e=>{
   if(tab!=="bar") return; const t=e.target;
   const pr=t.closest("[data-billprio]"); if(pr){ const b=allBills().find(x=>x.id===pr.dataset.billprio); if(b){ b.prio=((+b.prio||2)%3)+1; await billSave({...b}); } return; }
-  const pt=t.closest("[data-billpart]"); if(pt){ billPart = billPart===pt.dataset.billpart ? null : pt.dataset.billpart; renderBar(); const i=$("billPartIn"); if(i) i.focus(); return; }
-  if(t.id==="billPartGo"){ const b=allBills().find(x=>x.id===billPart); const v=parseFloat(($("billPartIn").value||"").replace(",",".")); if(!b||!(v>0)) return;
-    const nb={...b, paid:[...(b.paid||[]),{a:Math.min(v,billLeft(b)),ts:Date.now()}]}; if(billLeft(nb)<=0) nb.paidAt=Date.now(); billPart=null; await billSave(nb); flash(`Записал оплату ${money(v,0)}`); return; }
-  const pp=t.closest("[data-billpay]"); if(pp){ if(!pp.classList.contains("armed")){ pp.classList.add("armed"); pp.textContent="Точно?"; return; }
-    const b=allBills().find(x=>x.id===pp.dataset.billpay); if(!b) return; await billSave({...b, paid:[...(b.paid||[]),{a:billLeft(b),ts:Date.now()}], paidAt:Date.now()}); flash(`Оплачено: ${b.title}`); return; }
+  const pp=t.closest("[data-billpay],[data-billpart]"); if(pp){ const part=!!pp.dataset.billpart, id=pp.dataset.billpay||pp.dataset.billpart, b0=allBills().find(x=>x.id===id); if(!b0) return;
+    paySheet({title:`${part?"Оплатить часть":"Оплатить"}: ${b0.title}`, amount:part?0:billLeft(b0), max:billLeft(b0), go:async(v,src)=>{
+      const b=allBills().find(x=>x.id===id); if(!b) return; const nb={...b, paid:[...(b.paid||[]),withSrc({a:Math.min(v,billLeft(b)),ts:Date.now()},src)]}; if(billLeft(nb)<=0) nb.paidAt=Date.now();
+      await billSave(nb); flash(`Оплачено ${money(v,0)}, ${srcName(src)}: ${b.title}`); }}); return; }
   const dl=t.closest("[data-billdel]"); if(dl){ if(!dl.classList.contains("armed")){ dl.classList.add("armed"); dl.textContent="Удалить?"; return; } await billDel(dl.dataset.billdel); return; }
   if(t.id==="bAdd"){ const title=$("bTitle").value.trim(), amt=parseFloat(($("bAmt").value||"").replace(",",".")); if(!title||!(amt>0)){ flash("Впиши, что оплатить, и сумму."); return; }
     const inCost=$("bInCost").checked; const t0=new Date();
     const b={id:"bill-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), kind:"bill", title, amount:Math.round(amt*100)/100, due:$("bDue").value||null, prio:+$("bPrio").value||2, inCost, cat:inCost?null:$("bCat").value, month:mKey(t0.getFullYear(),t0.getMonth()), note:$("bNote").value.trim(), paid:[], createdAt:Date.now()};
     billForm=false; await billSave(b); flash(`В очереди: ${title} · ${money(b.amount,0)}`); return; }
+});
+/* ---------- own money put into the bar: Никита pays a bar bill himself or tops up the bar account ----------
+   src on a payment (bill.paid[], taxpay.pays[][], bar record): "sav" savings | "sal" own salary | none = the bar's money.
+   Plain top-ups: settings/own-<id> {amount,src,note,ts}. Never revenue: profit does not change. */
+let ownDocs = [];
+const SRC = {sav:"из запасов", sal:"из своей ЗП"};
+const srcName = s => SRC[s] || "деньги SMA";
+const srcNext = s => !SRC[s] ? "sav" : s==="sav" ? "sal" : null;
+const withSrc = (o,s) => { const n={...o}; if(SRC[s]) n.src=s; else delete n.src; return n; };
+const srcChip = (attr,id,s) => `<button type="button" class="chip srcchip${SRC[s]?" own":""}" data-${attr}="${esc(id)}" aria-label="Чьи деньги: ${srcName(s)}. Нажми, чтобы поменять">${srcName(s)}</button>`;
+const billSrc = b => ((b.paid||[]).find(p=>SRC[p.src])||{}).src;
+function ownAll(){ const out=ownDocs.map(d=>({id:d.id,ts:d.ts,amount:+d.amount||0,src:d.src,note:d.note||"Взнос на счёт SMA",top:true}));
+  allBills().forEach(b=>(b.paid||[]).forEach(p=>{ if(SRC[p.src]) out.push({ts:p.ts,amount:+p.a||0,src:p.src,note:b.title}); }));
+  barItems.forEach(i=>{ if(SRC[i.src]) out.push({ts:i.ts,amount:+i.amount||0,src:i.src,note:i.note}); });
+  return out.sort((a,b)=>b.ts-a.ts); }
+const ownIn = (y,m) => ownAll().filter(o=>{ const d=new Date(o.ts); return d.getFullYear()===y && (m==null || d.getMonth()===m); });
+const ownSum = (list,src) => Math.round(list.filter(o=>!src||o.src===src).reduce((s,o)=>s+o.amount,0)*100)/100;
+const ownSplit = list => Object.keys(SRC).map(k=>[SRC[k],ownSum(list,k)]).filter(x=>x[1]>0).map(([n,v])=>`${n} ${money(v,0)}`).join(" · ");
+// one sheet for every payment: how much and whose money
+function paySheet({title,amount,max,top,go}){
+  const s=$("scrim"); const close=()=>{ s.hidden=true; s.innerHTML=""; };
+  s.innerHTML=`<div class="sheet" role="dialog" aria-label="${esc(title)}"><h3>${esc(title)}</h3>
+    <label>Сумма, ${CUR}<input id="pyAmt" inputmode="decimal" value="${amount?esc(String(amount).replace(".",",")):""}"></label>
+    ${top?`<label>За что, можно не писать<input id="pyNote" placeholder="Например, на закупку"></label><label>Когда<input id="pyWhen" type="datetime-local" value="${toLocalInput(Date.now())}"></label>`:""}
+    <h4>${top?"Откуда деньги":"Чем оплатил"}</h4><div class="srcs">${top?"":`<button type="button" class="btn" data-src="">Деньгами SMA</button>`}<button type="button" class="btn" data-src="sav">Своими, из запасов</button><button type="button" class="btn" data-src="sal">Своими, из зарплаты</button></div>
+    <div class="acts"><button type="button" class="btn" id="pyNo">Отмена</button></div></div>`;
+  s.hidden=false; s.onclick=e=>{ if(e.target===s) close(); }; $("pyNo").onclick=close; if(!amount) $("pyAmt").focus();
+  s.querySelector(".srcs").onclick=async e=>{ const b=e.target.closest("[data-src]"); if(!b) return;
+    let v=projNum($("pyAmt").value); if(!v){ $("pyAmt").focus(); return; } if(max) v=Math.min(v,max);
+    const note=top?$("pyNote").value.trim():"", w=top?new Date($("pyWhen").value).getTime():0, src=b.dataset.src||null;
+    close(); try{ await go(v,src,note,w||Date.now()); }catch(err){ flash("Не получилось сохранить оплату."); } };
+}
+function ownPut(o){ const {id,...d}=o; return billsCol.doc(id).set(d); }
+function ownCard(y,m){ const mon=ownIn(y,m), yr=ownIn(y);
+  let h=`<div class="card"><h2>Свои деньги в SMA</h2><div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:10px"><div class="kpi"><div class="l">${esc(cap(MONTHS[m]))}</div><div class="v">${esc(money(ownSum(mon),0))}</div><div class="l">${esc(ownSplit(mon))}</div></div><div class="kpi"><div class="l">За ${y} год</div><div class="v">${esc(money(ownSum(yr),0))}</div><div class="l">${esc(ownSplit(yr))}</div></div></div>`;
+  if(mon.length) h+=`<div class="tops fixlist">`+mon.map(o=>{ const d=new Date(o.ts); return `<div><span>${esc(o.note)}<small class="note" style="display:block">${d.getDate()} ${MONTHS_G[d.getMonth()]} · ${SRC[o.src]}${o.top?" · взнос":""}</small></span><span><b>${esc(money(o.amount,2))}</b>${o.top?` <button type="button" class="fxdel" data-owndel="${esc(o.id)}" aria-label="Удалить">×</button>`:""}</span></div>`; }).join("")+`</div>`;
+  return h+`<button type="button" class="btn" id="ownAdd" style="margin-top:10px">+ Внести свои деньги</button><p class="note" style="margin:8px 0 0">Это не выручка, поэтому прибыль не меняется. Если счёт оплачен прямо твоими деньгами, выбери это при оплате, и он попадёт сюда сам. Если сначала внёс деньги на счёт, а потом заплатил с него, выбирай «Деньгами SMA», чтобы не посчитать дважды.</p></div>`; }
+// year report: every month that has data, up to today
+function barYearCard(y){ const t=new Date(); let inc=0,out=0; const ms=[];
+  for(let m=0;m<12;m++){ if(y>t.getFullYear()||(y===t.getFullYear()&&m>t.getMonth())) break; if(!barMonths[mKey(y,m)] && !fixActive(y,m)) continue; /* Poster knows only revenue there, no expenses */ const c=barCalc(y,m); if(!(c.inc>0||c.out>0)) continue; inc+=c.inc; out+=c.out; ms.push(m); }
+  const own=ownIn(y); if(!ms.length&&!own.length) return ""; const p=inc-out;
+  const row=(n,v,st)=>`<div><span>${n}</span><b${st?` style="color:${st}"`:""}>${esc(v)}</b></div>`;
+  return `<div class="card"><h2>Итоги ${y} года</h2><div class="tops">${row("Выручка",money(inc,0))}${row("Расходы",money(out,0))}${row(p>=0?"Прибыль":"Убыток",money(Math.abs(p),0),p>=0?"var(--c-grocery)":"var(--danger)")}${row("Внёс своих денег",money(ownSum(own),0))}${Object.keys(SRC).map(k=>[k,ownSum(own,k)]).filter(x=>x[1]>0).map(([k,v])=>row(`<small>${SRC[k]}</small>`,money(v,0))).join("")}</div>${ms.length?`<p class="note" style="margin:8px 0 0">${ms.length<12?`Есть данные за ${ms.map(m=>MONTHS[m]).join(", ")}. `:""}Свои деньги в прибыль не входят.</p>`:""}</div>`; }
+$("view").addEventListener("click", async e=>{
+  if(tab!=="bar") return; const t=e.target;
+  if(t.id==="ownAdd"){ paySheet({title:"Внести свои деньги в SMA",top:true,go:async(v,src,note,ts)=>{ await ownPut({id:projId("own-"),amount:v,src,note,ts,createdAt:Date.now()}); flash(`Внёс ${money(v,0)} ${SRC[src]}`); }}); return; }
+  const od=t.closest("[data-owndel]"); if(od){ if(!od.classList.contains("armed")){ od.classList.add("armed"); od.textContent="Удалить?"; return; } await billsCol.doc(od.dataset.owndel).delete(); return; }
+  const bs=t.closest("[data-billsrc]"); if(bs){ const b=allBills().find(x=>x.id===bs.dataset.billsrc); if(b){ const n=srcNext(billSrc(b)); await billSave({...b,paid:(b.paid||[]).map(p=>withSrc(p,n))}); } return; }
+  const is=t.closest("[data-barsrc]"); if(is){ const i=barItems.find(x=>x.id===is.dataset.barsrc); if(i){ const {id,...d}=withSrc(i,srcNext(i.src)); if(barCol) await barCol.doc(id).set(d); } return; }
 });
 ensureFixCats();
 function renderBar(){
@@ -1174,6 +1221,7 @@ function renderBar(){
     <div class="kpi"><div class="l">${profit>=0?"Прибыль":"Убыток"}</div><div class="v" id="bProf" style="color:${profit>=0?"var(--c-grocery)":"var(--danger)"}">${esc(money(Math.abs(profit),0))}</div><div class="l" id="bUsd" style="margin-top:2px">${profit<0?"−":""}$${Math.round(Math.abs(profit)/barRate(mon)).toLocaleString("ru-RU")}</div></div></div>
   <p class="note" style="margin:0">Траты бара записываются в калькуляторе сверху: переключи на «Бар SMA» или смахни его в сторону.</p>
   ${billsCard()}
+  ${ownCard(y,m)}
   ${renderBarFixCard(y,m)}
   <div class="card"><h2>Итоги месяца</h2><p class="note" style="margin:-4px 0 8px">Сюда вписываешь главные цифры по итогу месяца. Траты из калькулятора сами добавляются к строке своей категории.${(()=>{const t=new Date();return t.getFullYear()===y&&t.getMonth()===m?" Месяц ещё идёт: выручка из Poster и постоянные расходы посчитаны по сегодняшний день.":(pRevenue(y,m)?" Если выручку не вписать, она берётся из Poster.":"")})()}</p>
   <div class="fxrates" style="margin-bottom:8px"><label>Курс $ на день ввода: 1 $ =<input id="barRateIn" inputmode="decimal" value="${esc(String(barRate(mon)).replace(".",","))}"> ₾</label></div><div class="fx">`;
@@ -1200,10 +1248,11 @@ function renderBar(){
           return `<div style="align-items:center"><span>${n}${fxU[id]?` <small class="note">${esc(it?money(it.amount,0)+" в месяц":"по графику")}</small>`:""}</span><span style="display:flex;gap:6px;align-items:center;flex:none"><b>${by[id]?esc(money(by[id],2)):"—"}</b>${st}</span></div>`; }).join("")
         +(other?`<div><span>Без статьи</span><b>${esc(money(other,2))}</b></div>`:"")+(manual?`<div><span>Общей суммой в итогах месяца</span><b>${esc(money(manual,2))}</b></div>`:"")
         +`</div><p class="note" style="margin:8px 0 0">Каждый счёт записывай в калькуляторе бара: категория «Коммуналка», под ней выбери воду, электричество или газ. Мусор и интернет начисляются сами каждый месяц, оплату отмечай кнопкой рядом.${manual?" Если записываешь счета по отдельности, общую сумму в итогах месяца можно убрать, чтобы не считать дважды.":""}</p></div>`; } }
-  const all=[...C.daily.map(i=>({...i,src:"bar"})),...C.pers.map(i=>({...i,src:"me"}))].sort((a,b)=>b.ts-a.ts);
-  if(all.length) h+=`<div class="card"><h2>Записи бара за ${esc(MONTHS[m])}</h2><div class="tops">`+all.map(i=>{ const d=new Date(i.ts); return `<div><span>${d.getDate()} ${MONTHS_G[d.getMonth()]} · ${esc(i.note)} <small>${esc(i.src==="me"?CAT[i.cat].name:i.cat+(isBarUtil(i.cat)&&UTIL_NAME[utilSubOf(i)]?" · "+UTIL_NAME[utilSubOf(i)]:""))}${i.comment?" · "+esc(i.comment):""}</small></span><span style="display:flex;gap:8px;align-items:center"><b>${esc(money(i.amount,2))}</b>${i.src==="bar"?`<button type="button" class="fxdel" data-bidel="${esc(i.id)}" aria-label="Удалить">×</button>`:""}</span></div>`; }).join("")+`</div></div>`;
-  const ms=[]; for(let k=5;k>=0;k--){ let yy=y, mm=m-k; while(mm<0){mm+=12;yy--;} const c=barCalc(yy,mm); ms.push({yy,mm,p:c.profit,has:!!barMonths[mKey(yy,mm)]||c.out>0,r:barRate(barMonths[mKey(yy,mm)])}); }
-  if(ms.filter(x=>x.has).length>1) h+=`<div class="card"><h2>Прибыль по месяцам</h2><div class="tops">`+ms.filter(x=>x.has).map(x=>`<div><span>${cap(MONTHS[x.mm])}</span><b style="color:${x.p>=0?"var(--c-grocery)":"var(--danger)"}">${x.p>=0?"+":"−"}${esc(money(Math.abs(x.p),0))} · $${Math.round(Math.abs(x.p)/x.r).toLocaleString("ru-RU")}</b></div>`).join("")+`</div></div>`;
+  const all=[...C.daily.map(i=>({...i,from:"bar"})),...C.pers.map(i=>({...i,from:"me"}))].sort((a,b)=>b.ts-a.ts);
+  if(all.length) h+=`<div class="card"><h2>Записи бара за ${esc(MONTHS[m])}</h2><div class="tops">`+all.map(i=>{ const d=new Date(i.ts); return `<div><span>${d.getDate()} ${MONTHS_G[d.getMonth()]} · ${esc(i.note)} <small>${esc(i.from==="me"?CAT[i.cat].name:i.cat+(isBarUtil(i.cat)&&UTIL_NAME[utilSubOf(i)]?" · "+UTIL_NAME[utilSubOf(i)]:""))}${i.comment?" · "+esc(i.comment):""}</small>${i.from==="bar"&&(BCAT()[i.cat]||{}).kind!=="in"?`<small style="display:block;margin-top:3px">${srcChip("barsrc",i.id,i.src)}</small>`:""}</span><span style="display:flex;gap:8px;align-items:center;flex:none"><b>${esc(money(i.amount,2))}</b>${i.from==="bar"?`<button type="button" class="fxdel" data-bidel="${esc(i.id)}" aria-label="Удалить">×</button>`:""}</span></div>`; }).join("")+`</div></div>`;
+  const ms=[]; for(let k=5;k>=0;k--){ let yy=y, mm=m-k; while(mm<0){mm+=12;yy--;} const c=barCalc(yy,mm); ms.push({yy,mm,p:c.profit,own:ownSum(ownIn(yy,mm)),has:!!barMonths[mKey(yy,mm)]||c.out>0,r:barRate(barMonths[mKey(yy,mm)])}); }
+  if(ms.filter(x=>x.has).length>1) h+=`<div class="card"><h2>Прибыль по месяцам</h2><div class="tops">`+ms.filter(x=>x.has).map(x=>`<div><span>${cap(MONTHS[x.mm])}${x.own?` <small>своих внёс ${esc(money(x.own,0))}</small>`:""}</span><b style="color:${x.p>=0?"var(--c-grocery)":"var(--danger)"}">${x.p>=0?"+":"−"}${esc(money(Math.abs(x.p),0))} · $${Math.round(Math.abs(x.p)/x.r).toLocaleString("ru-RU")}</b></div>`).join("")+`</div></div>`;
+  h+=barYearCard(y);
   h+=posterCard(y,m,C);
   h+=barReview(C,y,m);
   h+=`</div>`;
